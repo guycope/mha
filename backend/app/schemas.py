@@ -132,8 +132,9 @@ class MessageResponse(BaseModel):
 # Chat schemas
 class ChatRequest(BaseModel):
     message: str
-    action_type: str = "speak"  # speak, act, think, ooc
+    action_type: str = "speak"  # speak, act, think, ooc, examine
     model: Optional[str] = None  # Optional model override
+    nudge: Optional[str] = None  # Clarification text for nudge/resubmit
 
 
 class ChatResponse(BaseModel):

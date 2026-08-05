@@ -16,17 +16,17 @@ class ModelInfo(BaseModel):
 
 AVAILABLE_MODELS = [
     {
-        "id": "openrouter/google/gemma-4-31b-it:free",
-        "name": "Gemma 4 31B",
-        "provider": "Google",
-        "description": "Fast, efficient model for general RP",
-        "is_free": True,
+        "id": "openrouter/cognitivecomputations/dolphin-mistral-24b-venice-edition",
+        "name": "Dolphin Mistral 24B",
+        "provider": "Cognitive Computations",
+        "description": "Uncensored, creative model for unrestricted RP",
+        "is_free": False,
     },
     {
-        "id": "openrouter/mistralai/mistral-nemo",
-        "name": "Mistral Nemo",
-        "provider": "Mistral AI",
-        "description": "Balanced performance for creative writing",
+        "id": "openrouter/deepseek/deepseek-v4-flash",
+        "name": "DeepSeek V4 Flash",
+        "provider": "DeepSeek",
+        "description": "Fast and efficient DeepSeek model",
         "is_free": False,
     },
     {
@@ -41,6 +41,34 @@ AVAILABLE_MODELS = [
         "name": "Gemini 3 Flash",
         "provider": "Google",
         "description": "Fast and efficient with good reasoning",
+        "is_free": False,
+    },
+    {
+        "id": "openrouter/google/gemma-4-31b-it:free",
+        "name": "Gemma 4 31B",
+        "provider": "Google",
+        "description": "Fast, efficient model for general RP",
+        "is_free": True,
+    },
+    {
+        "id": "openrouter/inclusionai/ling-3.0-flash:free",
+        "name": "Ling 3.0 Flash",
+        "provider": "InclusionAI",
+        "description": "Fast and free model for quick responses",
+        "is_free": True,
+    },
+    {
+        "id": "openrouter/xiaomi/mimo-v2.5",
+        "name": "MiMo V2.5",
+        "provider": "Xiaomi",
+        "description": "Advanced reasoning and agentic capabilities",
+        "is_free": False,
+    },
+    {
+        "id": "openrouter/mistralai/mistral-nemo",
+        "name": "Mistral Nemo",
+        "provider": "Mistral AI",
+        "description": "Balanced performance for creative writing",
         "is_free": False,
     },
     {

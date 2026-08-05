@@ -288,11 +288,14 @@ async def delete_message(
 async def resubmit_message(
     session_id: int,
     message_id: int,
+    body: Optional[ChatRequest] = None,
     model: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
 ):
     """Re-submit a player message to get a different narrator response.
-    Deletes the existing narrator response that followed it and generates a new one."""
+    Optionally include a nudge (clarification) in the body."""
+    nudge = body.nudge if body else None
+    use_model = (body.model if body else None) or model
     # Get the player message
     result = await db.execute(
         select(Message).where(Message.id == message_id, Message.session_id == session_id)
@@ -313,13 +316,13 @@ async def resubmit_message(
     await db.commit()
 
     # Re-process through world engine
-    chat_request = ChatRequest(message=message.content, action_type="speak", model=model)
     result = await world_engine.process_player_action(
         db=db,
         session_id=session_id,
         player_action=message.content,
         action_type="speak",
-        model=model,
+        model=use_model,
+        nudge=nudge,
     )
 
     narrator_message = Message(

@@ -70,10 +70,15 @@
 
         <!-- Adventure Action Button (centered, always visible when not in chat) -->
         <div id="adventure-action" class="text-center mb-8">
-            <button id="adventure-btn" onclick="handleAdventureAction()"
-                    class="bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold py-4 px-10 rounded-lg text-lg transition-colors shadow-xl">
-                Start Your Adventure!
-            </button>
+            <div class="flex gap-3 justify-center items-center">
+                <button id="adventure-btn" onclick="handleAdventureAction()"
+                        class="bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold py-4 px-10 rounded-lg text-lg transition-colors shadow-xl">
+                    Start Your Adventure!
+                </button>
+                <button id="start-fresh-btn" onclick="startFreshAdventure()" class="hidden bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 px-6 rounded-lg text-sm transition-colors">
+                    🗺️ Start Fresh
+                </button>
+            </div>
         </div>
 
         <!-- Prompt Editor (hidden by default) -->
@@ -377,23 +382,24 @@
             <!-- Input -->
             <div class="bg-gray-800 rounded-lg p-4 shadow-xl">
                 <div class="flex gap-2 mb-3">
-                    <button onclick="setActionType('speak')" id="btn-speak" 
-                            class="px-4 py-2 bg-blue-600 rounded-lg font-semibold transition-colors">
-                        💬 Speak
-                    </button>
-                    <button onclick="setActionType('act')" id="btn-act" 
+                    <button onclick="setActionType('examine')" id="btn-examine" 
                             class="px-4 py-2 bg-gray-700 rounded-lg font-semibold transition-colors">
-                        🎭 Act
+                        🔍 Examine
                     </button>
                     <button onclick="setActionType('think')" id="btn-think" 
                             class="px-4 py-2 bg-gray-700 rounded-lg font-semibold transition-colors">
                         💭 Think
                     </button>
+                    <div class="flex-1"></div>
+                    <button onclick="resetChat()" class="px-4 py-2 bg-red-700 hover:bg-red-800 rounded-lg font-semibold transition-colors text-sm">
+                        🔄 Reset Chat
+                    </button>
                 </div>
+                <p class="text-xs text-gray-500 mb-2">Tip: Wrap text in "quotes" to speak. Unquoted text is action.</p>
                 
                 <div class="flex gap-2">
                     <input type="text" id="message-input" 
-                           placeholder="What do you do?" 
+                           placeholder='What do you do? (Use "quotes" to speak)' 
                            class="flex-1 px-4 py-3 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400"
                            onkeypress="if(event.key === 'Enter') sendMessage()">
                     <button onclick="sendMessage()" 
@@ -408,7 +414,7 @@
     <script>
         let currentSession = null;
         let currentPlayer = null;
-        let currentActionType = 'speak';
+        let currentActionType = 'act';  // default: act (unquoted text)
         let currentModel = null;
         let availableModels = [];
         let currentCharacterId = null;
@@ -564,10 +570,11 @@
                     const resp = await fetch(`/api/chat/session/${session.id}`);
                     if (resp.ok) {
                         currentSession = session;
-                        // Show resume button
+                        // Show resume button + start fresh button
                         actionDiv.classList.remove('hidden');
                         btn.textContent = '▶ Resume Your Adventure';
                         btn.onclick = () => resumeAdventure();
+                        document.getElementById('start-fresh-btn').classList.remove('hidden');
                         return;
                     } else {
                         localStorage.removeItem(`session_${chatbotId}`);
@@ -583,6 +590,7 @@
                 return;
             }
             actionDiv.classList.remove('hidden');
+            document.getElementById('start-fresh-btn').classList.add('hidden');
             
             // Check for default character and scenario
             let hasDefaultChar = false;
@@ -687,6 +695,15 @@
             }
         }
 
+        function startFreshAdventure() {
+            // Clear saved session and start fresh
+            localStorage.removeItem(`session_${chatbotId}`);
+            currentSession = null;
+            currentCharacterId = null;
+            document.getElementById('messages').innerHTML = '';
+            updateAdventureButton();
+        }
+
         function newAdventure() {
             // Clear current session from memory (keep in localStorage for resume)
             currentSession = null;
@@ -694,6 +711,34 @@
             document.getElementById('chat-section').classList.add('hidden');
             document.getElementById('messages').innerHTML = '';
             updateAdventureButton();
+        }
+
+        async function resetChat() {
+            if (!currentSession) return;
+            if (!confirm('Reset the chat to the initial scenario? All messages will be deleted.')) return;
+            
+            try {
+                const response = await fetch(`/api/chat/session/${currentSession.id}/reset`, {
+                    method: 'POST'
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    // Clear messages and show the new intro
+                    document.getElementById('messages').innerHTML = '';
+                    if (data.introduction) {
+                        addMessage('narrator', data.introduction);
+                    }
+                    // Reset world state display
+                    if (data.world_state_update) {
+                        updateWorldState(data.world_state_update);
+                    }
+                } else {
+                    alert('Error resetting chat.');
+                }
+            } catch (error) {
+                console.error('Error resetting chat:', error);
+                alert('Error resetting chat.');
+            }
         }
 
         // Scenario management functions
@@ -1160,12 +1205,18 @@
         }
 
         function setActionType(type) {
-            currentActionType = type;
+            // Toggle: clicking the same button again deactivates it
+            if (currentActionType === type) {
+                currentActionType = 'act';
+            } else {
+                currentActionType = type;
+            }
             
             // Update button styles
-            ['speak', 'act', 'think'].forEach(t => {
+            ['examine', 'think'].forEach(t => {
                 const btn = document.getElementById(`btn-${t}`);
-                if (t === type) {
+                if (!btn) return;
+                if (t === currentActionType) {
                     btn.classList.remove('bg-gray-700');
                     btn.classList.add('bg-blue-600');
                 } else {
@@ -1177,11 +1228,11 @@
             // Update placeholder
             const input = document.getElementById('message-input');
             const placeholders = {
-                'speak': 'What do you say?',
-                'act': 'What do you do?',
-                'think': 'What are you thinking?'
+                'act': 'What do you do? (Use "quotes" to speak)',
+                'examine': '🔍 What do you look at or listen for?',
+                'think': '💭 What are you thinking?'
             };
-            input.placeholder = placeholders[type];
+            input.placeholder = placeholders[currentActionType] || 'What do you do?';
         }
 
         async function sendMessage() {
@@ -1190,19 +1241,37 @@
             
             if (!message || !currentSession) return;
 
-            // Add player message
+            // Auto-detect action type: quoted text = speak, unquoted = act
+            // Unless examine or think buttons are explicitly selected
+            let actionType = currentActionType;
+            let displayMessage = message;
+            
+            if (actionType !== 'examine' && actionType !== 'think') {
+                // Check if message is wrapped in quotes
+                const quoteMatch = message.match(/^["\u201c](.*)["\u201d]$/s);
+                if (quoteMatch) {
+                    actionType = 'speak';
+                    displayMessage = quoteMatch[1]; // strip quotes for display
+                } else {
+                    actionType = 'act';
+                }
+            }
+
+            // Format display
             const prefixes = {
-                'speak': '',
-                'act': '*',
+                'speak': '"',
+                'act': '',
+                'examine': '🔍 ',
                 'think': '('
             };
             const suffixes = {
-                'speak': '',
-                'act': '*',
+                'speak': '"',
+                'act': '',
+                'examine': '',
                 'think': ')'
             };
             
-            addMessage('player', `${prefixes[currentActionType]}${message}${suffixes[currentActionType]}`);
+            addMessage('player', `${prefixes[actionType]}${displayMessage}${suffixes[actionType]}`);
             input.value = '';
 
             // Create narrator message placeholder
@@ -1221,7 +1290,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         message: message,
-                        action_type: currentActionType,
+                        action_type: actionType,
                         model: currentModel
                     })
                 });
@@ -1277,11 +1346,36 @@
         }
 
         function formatMessage(text) {
-            // Simple markdown-like formatting
-            return text
+            // Check for Narrator's Note block at the start
+            // Pattern: *Narrator's Note ...:* followed by content, then --- separator
+            const noteMatch = text.match(/^(\*Narrator's Note[^*]*\*[:\s]*)([\s\S]*?)(\n---\n|\n---)/);
+            
+            let noteHtml = '';
+            let mainText = text;
+            
+            if (noteMatch) {
+                const noteContent = noteMatch[0]; // full match including separator
+                mainText = text.slice(noteContent.length).trim();
+                
+                // Format the note content (apply markdown)
+                const formattedNote = noteContent
+                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                    .replace(/\n/g, '<br>');
+                
+                noteHtml = `<details class="mb-3 bg-gray-800/50 rounded-lg p-2 border border-gray-600">
+                    <summary class="cursor-pointer text-xs text-gray-400 hover:text-gray-300 font-semibold">📝 Narrator's Note</summary>
+                    <div class="mt-2 text-sm text-gray-400 italic">${formattedNote}</div>
+                </details>`;
+            }
+            
+            // Format the main text
+            const formattedMain = mainText
                 .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
                 .replace(/\*(.*?)\*/g, '<em>$1</em>')
                 .replace(/\n/g, '<br>');
+            
+            return noteHtml + formattedMain;
         }
 
         function addMessage(role, content, messageId) {
@@ -1363,14 +1457,14 @@
                 deleteBtn.onclick = () => deleteLastExchange();
                 actionBar.appendChild(deleteBtn);
                 
-                // Edit icon (edit the last player message before re-submitting)
+                // Nudge icon (re-submit with clarification)
                 if (lastPlayerDiv) {
-                    const editBtn = document.createElement('button');
-                    editBtn.className = 'text-xs text-gray-400 hover:text-blue-400 transition-colors';
-                    editBtn.title = 'Edit and re-submit';
-                    editBtn.innerHTML = '✏️ Edit';
-                    editBtn.onclick = () => editLastMessage(lastPlayerDiv);
-                    actionBar.appendChild(editBtn);
+                    const nudgeBtn = document.createElement('button');
+                    nudgeBtn.className = 'text-xs text-gray-400 hover:text-blue-400 transition-colors';
+                    nudgeBtn.title = 'Nudge: re-submit with clarification';
+                    nudgeBtn.innerHTML = '💡 Nudge';
+                    nudgeBtn.onclick = () => nudgeLastMessage(lastPlayerDiv);
+                    actionBar.appendChild(nudgeBtn);
                 }
                 
                 lastNarratorDiv.appendChild(actionBar);
@@ -1453,24 +1547,49 @@
             }
         }
 
-        function editLastMessage(playerDiv) {
-            // Extract the text content of the player message
-            const contentDiv = playerDiv.querySelector('.message-content');
-            const currentText = contentDiv.textContent;
+        function nudgeLastMessage(playerDiv) {
+            // Show a popup asking what the user meant
+            const nudgeText = prompt(
+                'What did you mean? Clarify your intent and the narrator will re-respond.\n\n' +
+                'Your original message: ' + playerDiv.querySelector('.message-content').textContent,
+                ''
+            );
+            if (nudgeText === null) return; // cancelled
             
-            // Put it in the input field
-            const input = document.getElementById('message-input');
-            input.value = currentText;
-            input.focus();
+            const playerMsgId = playerDiv.dataset.messageId;
+            if (!playerMsgId || !currentSession) return;
             
-            // Remove the last player + narrator messages from DOM
+            // Remove the last narrator message from DOM
             const container = document.getElementById('messages');
             const children = Array.from(container.querySelectorAll('.message-bubble'));
-            if (children.length >= 2) {
-                children[children.length - 1].remove();
-                children[children.length - 2].remove();
+            if (children.length >= 1) {
+                children[children.length - 1].remove(); // remove narrator
             }
-            updateActionIcons();
+            
+            // Show typing indicator
+            const narratorDiv = addMessage('narrator', '');
+            const contentDiv = narratorDiv.querySelector('.message-content');
+            contentDiv.innerHTML = '<span class="typing-indicator">Thinking...</span>';
+            
+            // Resubmit with nudge context
+            fetch(`/api/chat/session/${currentSession.id}/messages/${playerMsgId}/resubmit?model=${currentModel || ''}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nudge: nudgeText })
+            })
+            .then(resp => {
+                if (resp.ok) return resp.json();
+                throw new Error('Nudge failed');
+            })
+            .then(data => {
+                contentDiv.innerHTML = formatMessage(data.response);
+                if (data.world_state_update) updateWorldState(data.world_state_update);
+                updateActionIcons();
+            })
+            .catch(err => {
+                console.error('Error nudging:', err);
+                contentDiv.innerHTML = '<span class="text-red-400">Error nudging.</span>';
+            });
         }
 
         function updateWorldState(updates) {

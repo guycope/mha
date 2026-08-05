@@ -90,10 +90,18 @@ class WorldEngine:
         player_action: str,
         action_type: str = "speak",
         model: Optional[str] = None,
+        nudge: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Process a player action and generate world response."""
-        # Get current context
+        # Get current context (also fetches session)
         context = await self.get_world_context(db, session_id)
+
+        # Get session for chatbot_id
+        result = await db.execute(
+            select(Session).where(Session.id == session_id)
+        )
+        session = result.scalar_one_or_none()
+        chatbot_id = session.chatbot_id if session else None
 
         # Get relevant memories
         memories = await memory_service.search_memories(
@@ -108,12 +116,17 @@ class WorldEngine:
         )
 
         # Build system prompt (loads from DB per chatbot)
-        system_prompt = await self._build_narrator_prompt(db, session.chatbot_id, context)
+        system_prompt = await self._build_narrator_prompt(db, chatbot_id, context)
+
+        # If there's a nudge, append it to the player action for context
+        effective_action = player_action
+        if nudge:
+            effective_action = f"{player_action}\n\n[Player clarification: {nudge}]"
 
         # Generate narration with optional model override
         response = await llm_service.generate_narration(
             system_prompt=system_prompt,
-            player_action=player_action,
+            player_action=effective_action,
             context={
                 "world_state": context["world_state"],
                 "recent_messages": recent_messages,
@@ -123,7 +136,15 @@ class WorldEngine:
             action_type=action_type,
         )
 
-        # Analyze consequences
+        # Examine and Think don't change the world state
+        if action_type in ("examine", "think"):
+            return {
+                "response": response,
+                "world_state_update": None,
+                "memory_stored": False,
+            }
+
+        # Analyze consequences (only for act and speak)
         consequences = await llm_service.generate_consequences(
             player_action=player_action,
             world_state=context["world_state"],
