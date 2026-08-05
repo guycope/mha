@@ -23,6 +23,7 @@ async def create_scenario(
         )
     
     scenario = Scenario(
+        chatbot_id=scenario_data.chatbot_id,
         name=scenario_data.name,
         description=scenario_data.description,
         introduction=scenario_data.introduction,
@@ -42,28 +43,37 @@ async def create_scenario(
 
 @router.get("/", response_model=List[ScenarioResponse])
 async def list_scenarios(
+    chatbot_id: int = None,
     db: AsyncSession = Depends(get_db),
 ):
-    """List all scenarios."""
-    result = await db.execute(select(Scenario).order_by(Scenario.created_at.desc()))
+    """List all scenarios, optionally filtered by chatbot."""
+    query = select(Scenario)
+    if chatbot_id is not None:
+        query = query.where(Scenario.chatbot_id == chatbot_id)
+    query = query.order_by(Scenario.created_at.desc())
+    result = await db.execute(query)
     return result.scalars().all()
 
 
 @router.get("/default", response_model=ScenarioResponse)
 async def get_default_scenario(
+    chatbot_id: int = None,
     db: AsyncSession = Depends(get_db),
 ):
-    """Get the default scenario."""
-    result = await db.execute(
-        select(Scenario).where(Scenario.is_default == True)
-    )
+    """Get the default scenario, optionally for a specific chatbot."""
+    query = select(Scenario).where(Scenario.is_default == True)
+    if chatbot_id is not None:
+        query = query.where(Scenario.chatbot_id == chatbot_id)
+    result = await db.execute(query)
     scenario = result.scalar_one_or_none()
     
     # If no default, return the most recently created scenario
     if not scenario:
-        result = await db.execute(
-            select(Scenario).order_by(Scenario.created_at.desc()).limit(1)
-        )
+        query = select(Scenario)
+        if chatbot_id is not None:
+            query = query.where(Scenario.chatbot_id == chatbot_id)
+        query = query.order_by(Scenario.created_at.desc()).limit(1)
+        result = await db.execute(query)
         scenario = result.scalar_one_or_none()
     
     if not scenario:

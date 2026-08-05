@@ -5,10 +5,56 @@ from sqlalchemy.orm import relationship
 from app.database import Base
 
 
+class GlobalSettings(Base):
+    """Global settings that apply to ALL chatbots."""
+    __tablename__ = "global_settings"
+
+    id = Column(Integer, primary_key=True)
+    general_prompt = Column(Text, default="")  # General narrator instructions for all chatbots
+    content_guidelines_sfw = Column(Text, default="")  # SFW content guidelines
+    content_guidelines_nsfw = Column(Text, default="")  # NSFW content guidelines
+    content_mode = Column(String(20), default="sfw")  # "sfw" or "nsfw"
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class Chatbot(Base):
+    __tablename__ = "chatbots"
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(200), nullable=False)
+    description = Column(Text)
+    icon = Column(String(100))  # emoji or icon identifier
+    theme_color = Column(String(50))  # hex color for theming
+    system_prompt = Column(Text)  # General system prompt for ALL chatbots (shared concept, stored per-chatbot for customization)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    players = relationship("Player", back_populates="chatbot", cascade="all, delete-orphan")
+    characters = relationship("Character", back_populates="chatbot", cascade="all, delete-orphan")
+    scenarios = relationship("Scenario", back_populates="chatbot", cascade="all, delete-orphan")
+    sessions = relationship("Session", back_populates="chatbot", cascade="all, delete-orphan")
+    prompts = relationship("Prompt", back_populates="chatbot", cascade="all, delete-orphan")
+
+
+class Prompt(Base):
+    __tablename__ = "prompts"
+
+    id = Column(Integer, primary_key=True)
+    chatbot_id = Column(Integer, ForeignKey("chatbots.id"), nullable=False)
+    name = Column(String(100), nullable=False)  # narrator, narrator_speak, narrator_act, etc.
+    content = Column(Text, nullable=False)
+    created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    chatbot = relationship("Chatbot", back_populates="prompts")
+
+
 class Player(Base):
     __tablename__ = "players"
 
     id = Column(Integer, primary_key=True)
+    chatbot_id = Column(Integer, ForeignKey("chatbots.id"), nullable=False)
     name = Column(String(100), nullable=False)
     hero_name = Column(String(100))
     quirk = Column(String(200))
@@ -27,6 +73,7 @@ class Player(Base):
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
+    chatbot = relationship("Chatbot", back_populates="players")
     sessions = relationship("Session", back_populates="player", cascade="all, delete-orphan")
 
 
@@ -34,6 +81,7 @@ class Session(Base):
     __tablename__ = "sessions"
 
     id = Column(Integer, primary_key=True)
+    chatbot_id = Column(Integer, ForeignKey("chatbots.id"), nullable=False)
     player_id = Column(Integer, ForeignKey("players.id"), nullable=False)
     title = Column(String(200))
     current_location = Column(String(200))
@@ -44,6 +92,7 @@ class Session(Base):
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
+    chatbot = relationship("Chatbot", back_populates="sessions")
     player = relationship("Player", back_populates="sessions")
     messages = relationship("Message", back_populates="session", cascade="all, delete-orphan")
 
@@ -66,7 +115,8 @@ class Character(Base):
     __tablename__ = "characters"
 
     id = Column(Integer, primary_key=True)
-    name = Column(String(100), nullable=False, unique=True)
+    chatbot_id = Column(Integer, ForeignKey("chatbots.id"), nullable=False)
+    name = Column(String(100), nullable=False)
     hero_name = Column(String(100))
     quirk = Column(String(200))
     personality = Column(Text)
@@ -77,6 +127,8 @@ class Character(Base):
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    chatbot = relationship("Chatbot", back_populates="characters")
 
 
 class WorldEvent(Base):
@@ -97,15 +149,18 @@ class Scenario(Base):
     __tablename__ = "scenarios"
 
     id = Column(Integer, primary_key=True)
+    chatbot_id = Column(Integer, ForeignKey("chatbots.id"), nullable=False)
     name = Column(String(200), nullable=False)
     description = Column(Text)
     introduction = Column(Text)  # Opening scenario text
     location = Column(String(200))
     initial_state = Column(JSON, default=dict)  # Initial world state
     active_characters = Column(JSON, default=list)  # Character names present (empty = dynamic selection)
-    character_pool = Column(String(50), default="all")  # "all", "ua_students", "pro_heroes", "villains", "custom"
+    character_pool = Column(String(50), default="dynamic")  # "dynamic" (all from DB), "all", "ua_students", "pro_heroes", "villains", "custom"
     custom_character_list = Column(Text)  # Comma-separated list for custom pool
-    max_characters = Column(Integer, default=10)  # Max characters to include dynamically
+    max_characters = Column(Integer, default=0)  # 0 = no limit (use all)
     is_default = Column(Boolean, default=False)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    chatbot = relationship("Chatbot", back_populates="scenarios")

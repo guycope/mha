@@ -63,6 +63,7 @@ async def create_session(
         world_state.update(scenario.initial_state)
     
     session = Session(
+        chatbot_id=session_data.chatbot_id,
         player_id=session_data.player_id,
         title=session_data.title or (scenario.name if scenario else "New Adventure"),
         current_location=scenario.location if scenario else None,
@@ -210,7 +211,7 @@ async def send_message_stream(
             )
 
             # Build system prompt
-            system_prompt = world_engine._build_narrator_prompt(context)
+            system_prompt = await world_engine._build_narrator_prompt(db, session.chatbot_id, context)
 
             # Stream the narration
             full_response = ""
@@ -238,8 +239,13 @@ async def send_message_stream(
             db.add(narrator_message)
             await db.commit()
 
-            # Send completion signal
-            yield json.dumps({"type": "done", "full_response": full_response}) + "\n"
+            # Send completion signal with message IDs
+            yield json.dumps({
+                "type": "done",
+                "full_response": full_response,
+                "player_message_id": player_message.id,
+                "narrator_message_id": narrator_message.id,
+            }) + "\n"
 
         except Exception as e:
             yield json.dumps({"type": "error", "error": str(e)}) + "\n"
@@ -247,4 +253,144 @@ async def send_message_stream(
     return StreamingResponse(
         generate(),
         media_type="application/x-ndjson"
+    )
+
+
+@router.delete("/session/{session_id}/messages/{message_id}")
+async def delete_message(
+    session_id: int,
+    message_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete a message and all subsequent messages in the session."""
+    # Verify message belongs to session
+    result = await db.execute(
+        select(Message).where(Message.id == message_id, Message.session_id == session_id)
+    )
+    message = result.scalar_one_or_none()
+    if not message:
+        raise HTTPException(status_code=404, detail="Message not found")
+
+    # Delete this message and all messages after it (by created_at)
+    result = await db.execute(
+        select(Message)
+        .where(Message.session_id == session_id, Message.created_at >= message.created_at)
+        .order_by(Message.created_at.asc())
+    )
+    messages_to_delete = result.scalars().all()
+    for msg in messages_to_delete:
+        await db.delete(msg)
+    await db.commit()
+    return {"detail": f"Deleted {len(messages_to_delete)} message(s)"}
+
+
+@router.post("/session/{session_id}/messages/{message_id}/resubmit")
+async def resubmit_message(
+    session_id: int,
+    message_id: int,
+    model: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+):
+    """Re-submit a player message to get a different narrator response.
+    Deletes the existing narrator response that followed it and generates a new one."""
+    # Get the player message
+    result = await db.execute(
+        select(Message).where(Message.id == message_id, Message.session_id == session_id)
+    )
+    message = result.scalar_one_or_none()
+    if not message or message.role != "player":
+        raise HTTPException(status_code=404, detail="Player message not found")
+
+    # Delete all messages after this player message
+    result = await db.execute(
+        select(Message)
+        .where(Message.session_id == session_id, Message.created_at > message.created_at)
+        .order_by(Message.created_at.asc())
+    )
+    subsequent = result.scalars().all()
+    for msg in subsequent:
+        await db.delete(msg)
+    await db.commit()
+
+    # Re-process through world engine
+    chat_request = ChatRequest(message=message.content, action_type="speak", model=model)
+    result = await world_engine.process_player_action(
+        db=db,
+        session_id=session_id,
+        player_action=message.content,
+        action_type="speak",
+        model=model,
+    )
+
+    narrator_message = Message(
+        session_id=session_id,
+        role="narrator",
+        content=result["response"],
+        is_memorable=result["memory_stored"],
+    )
+    db.add(narrator_message)
+    await db.commit()
+
+    return ChatResponse(
+        response=result["response"],
+        role="narrator",
+        world_state_update=result.get("world_state_update"),
+        memory_stored=result["memory_stored"],
+    )
+
+
+@router.put("/session/{session_id}/messages/{message_id}")
+async def edit_and_resubmit_message(
+    session_id: int,
+    message_id: int,
+    chat_request: ChatRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Edit a player message and re-submit it. Deletes subsequent messages and generates new response."""
+    # Get the player message
+    result = await db.execute(
+        select(Message).where(Message.id == message_id, Message.session_id == session_id)
+    )
+    message = result.scalar_one_or_none()
+    if not message or message.role != "player":
+        raise HTTPException(status_code=404, detail="Player message not found")
+
+    # Delete all messages after this player message
+    result = await db.execute(
+        select(Message)
+        .where(Message.session_id == session_id, Message.created_at > message.created_at)
+        .order_by(Message.created_at.asc())
+    )
+    subsequent = result.scalars().all()
+    for msg in subsequent:
+        await db.delete(msg)
+    await db.commit()
+
+    # Update the message content
+    message.content = chat_request.message
+    await db.commit()
+
+    # Process through world engine
+    result = await world_engine.process_player_action(
+        db=db,
+        session_id=session_id,
+        player_action=chat_request.message,
+        action_type=chat_request.action_type,
+        model=chat_request.model,
+    )
+
+    narrator_message = Message(
+        session_id=session_id,
+        role="narrator",
+        content=result["response"],
+        is_memorable=result["memory_stored"],
+    )
+    db.add(narrator_message)
+    await db.commit()
+
+    return ChatResponse(
+        response=result["response"],
+        role="narrator",
+        world_state_update=result.get("world_state_update"),
+        memory_stored=result["memory_stored"],
     )

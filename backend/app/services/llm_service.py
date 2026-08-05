@@ -21,7 +21,12 @@ def load_prompts() -> Dict[str, str]:
                 return json.load(f)
         except:
             pass
-    return {}
+    # Fallback to seed data defaults
+    try:
+        from app.services.seed_data import MHA_PROMPTS
+        return MHA_PROMPTS.copy()
+    except:
+        return {}
 
 
 class LLMService:

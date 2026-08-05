@@ -97,10 +97,13 @@ MHA_CHARACTERS = [
 ]
 
 
-async def import_mha_characters(db: AsyncSession):
+async def import_mha_characters(db: AsyncSession, chatbot_id: int = None):
     """Import MHA characters into the database."""
     # Check if characters already exist
-    result = await db.execute(select(Character).limit(1))
+    query = select(Character).limit(1)
+    if chatbot_id is not None:
+        query = select(Character).where(Character.chatbot_id == chatbot_id).limit(1)
+    result = await db.execute(query)
     if result.scalars().first():
         print("Characters already exist, skipping import")
         return
@@ -108,13 +111,15 @@ async def import_mha_characters(db: AsyncSession):
     imported = 0
     for char_data in MHA_CHARACTERS:
         # Check if character already exists (case-insensitive)
-        result = await db.execute(
-            select(Character).where(Character.name.ilike(char_data["name"]))
-        )
+        query = select(Character).where(Character.name.ilike(char_data["name"]))
+        if chatbot_id is not None:
+            query = query.where(Character.chatbot_id == chatbot_id)
+        result = await db.execute(query)
         if result.scalars().first():
             continue
         
         character = Character(
+            chatbot_id=chatbot_id,
             name=char_data["name"],
             hero_name=char_data.get("hero_name"),
             quirk=char_data.get("quirk"),
@@ -162,5 +167,5 @@ async def get_character_pool(pool_type: str, custom_list: str = None) -> list:
         return pro_heroes
     elif pool_type == "villains":
         return villains
-    else:  # "all"
+    else:  # "all" or "dynamic"
         return ua_students + pro_heroes + villains

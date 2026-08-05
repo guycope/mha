@@ -24,6 +24,7 @@ async def create_character(
 ):
     """Create a new NPC character."""
     character = Character(
+        chatbot_id=character_data.chatbot_id,
         name=character_data.name,
         hero_name=character_data.hero_name,
         quirk=character_data.quirk,
@@ -41,12 +42,15 @@ async def create_character(
 @router.get("/", response_model=List[CharacterResponse])
 async def list_characters(
     active_only: bool = True,
+    chatbot_id: int = None,
     db: AsyncSession = Depends(get_db),
 ):
-    """List characters."""
+    """List characters, optionally filtered by chatbot."""
     query = select(Character)
     if active_only:
         query = query.where(Character.is_active == True)
+    if chatbot_id is not None:
+        query = query.where(Character.chatbot_id == chatbot_id)
     result = await db.execute(query)
     return result.scalars().all()
 

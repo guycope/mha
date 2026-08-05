@@ -2,10 +2,11 @@
 from typing import Dict, Any, List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from app.models import Session, Character, WorldEvent, Scenario
+from app.models import Session, Character, WorldEvent, Scenario, Prompt, GlobalSettings
 from app.services.llm_service import llm_service
 from app.services.memory_service import memory_service
 from app.services.character_database import get_character_pool
+from app.services.seed_data import MHA_PROMPTS, GLOBAL_DEFAULTS
 import json
 import random
 
@@ -42,26 +43,12 @@ class WorldEngine:
         # For now, we'll use all characters from the database
         # In the future, we can link sessions to scenarios
         
-        # Get active characters from database
-        char_result = await db.execute(
-            select(Character).where(Character.is_active == True)
-        )
-        all_characters = char_result.scalars().all()
-        
-        # If we have too many characters, randomly select a subset
-        # This simulates the dynamic character selection
-        max_chars = 15  # Reasonable number for a scene
-        if len(all_characters) > max_chars:
-            # Always include the main 6 characters
-            main_chars = ["Izuku Midoriya", "Katsuki Bakugo", "Ochaco Uraraka", 
-                         "Shoto Todoroki", "All Might", "Tomura Shigaraki"]
-            selected = [c for c in all_characters if c.name in main_chars]
-            remaining = [c for c in all_characters if c.name not in main_chars]
-            # Randomly select from remaining
-            selected.extend(random.sample(remaining, min(max_chars - len(selected), len(remaining))))
-            characters = selected
-        else:
-            characters = all_characters
+        # Get active characters from database, scoped to this chatbot
+        char_query = select(Character).where(Character.is_active == True)
+        if session.chatbot_id:
+            char_query = char_query.where(Character.chatbot_id == session.chatbot_id)
+        char_result = await db.execute(char_query)
+        characters = char_result.scalars().all()
 
         # Get recent events
         event_result = await db.execute(
@@ -120,8 +107,8 @@ class WorldEngine:
             db, session_id, limit=10
         )
 
-        # Build system prompt
-        system_prompt = self._build_narrator_prompt(context)
+        # Build system prompt (loads from DB per chatbot)
+        system_prompt = await self._build_narrator_prompt(db, session.chatbot_id, context)
 
         # Generate narration with optional model override
         response = await llm_service.generate_narration(
@@ -180,18 +167,58 @@ class WorldEngine:
             "memory_stored": is_memorable,
         }
 
-    def _build_narrator_prompt(self, context: Dict[str, Any]) -> str:
-        """Build the system prompt for the narrator."""
-        prompt = """You are the narrator of a My Hero Academia roleplaying game. 
-Your role is to:
-- Describe the world, characters, and consequences of player actions
-- Maintain the tone and style of My Hero Academia (heroic, dramatic, sometimes comedic)
-- Track character personalities and relationships
-- Create dynamic, responsive storytelling where player choices matter
-- Balance action, character development, and world-building
+    async def _build_narrator_prompt(
+        self,
+        db: AsyncSession,
+        chatbot_id: Optional[int],
+        context: Dict[str, Any],
+    ) -> str:
+        """Build the system prompt combining global settings + chatbot-specific prompts."""
+        # Load global settings
+        result = await db.execute(select(GlobalSettings).limit(1))
+        global_settings = result.scalar_one_or_none()
 
-Current context:
-"""
+        general_prompt = GLOBAL_DEFAULTS["general_prompt"]
+        content_guidelines = GLOBAL_DEFAULTS["content_guidelines_sfw"]
+        if global_settings:
+            if global_settings.general_prompt:
+                general_prompt = global_settings.general_prompt
+            if global_settings.content_mode == "nsfw" and global_settings.content_guidelines_nsfw:
+                content_guidelines = global_settings.content_guidelines_nsfw
+            elif global_settings.content_guidelines_sfw:
+                content_guidelines = global_settings.content_guidelines_sfw
+
+        # Load the chatbot-specific narrator prompt from DB
+        narrator_prompt_text = MHA_PROMPTS.get("narrator", "")
+        if chatbot_id:
+            result = await db.execute(
+                select(Prompt).where(
+                    Prompt.chatbot_id == chatbot_id,
+                    Prompt.name == "narrator",
+                )
+            )
+            prompt_row = result.scalar_one_or_none()
+            if prompt_row:
+                narrator_prompt_text = prompt_row.content
+
+        # Also load the chatbot's system_prompt for extra flavor
+        chatbot_system = ""
+        if chatbot_id:
+            from app.models import Chatbot
+            result = await db.execute(
+                select(Chatbot).where(Chatbot.id == chatbot_id)
+            )
+            chatbot = result.scalar_one_or_none()
+            if chatbot and chatbot.system_prompt:
+                chatbot_system = chatbot.system_prompt
+
+        # Build the final prompt: global -> chatbot system -> chatbot narrator -> content guidelines
+        prompt = general_prompt + "\n\n"
+        if chatbot_system:
+            prompt += chatbot_system + "\n\n"
+        prompt += narrator_prompt_text
+        prompt += "\n\n" + content_guidelines
+        prompt += "\n\nCurrent context:"
 
         if context.get("current_location"):
             prompt += f"\nLocation: {context['current_location']}"

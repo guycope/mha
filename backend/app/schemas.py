@@ -4,8 +4,66 @@ from typing import Optional, List, Dict, Any
 from datetime import datetime
 
 
+# Global Settings schemas
+class GlobalSettingsUpdate(BaseModel):
+    general_prompt: Optional[str] = None
+    content_guidelines_sfw: Optional[str] = None
+    content_guidelines_nsfw: Optional[str] = None
+    content_mode: Optional[str] = "sfw"
+
+
+class GlobalSettingsResponse(BaseModel):
+    id: int
+    general_prompt: str = ""
+    content_guidelines_sfw: str = ""
+    content_guidelines_nsfw: str = ""
+    content_mode: str = "sfw"
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+# Chatbot schemas
+class ChatbotCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+    icon: Optional[str] = "🤖"
+    theme_color: Optional[str] = "#667eea"
+    system_prompt: Optional[str] = None
+
+
+class ChatbotResponse(ChatbotCreate):
+    id: int
+    is_active: bool = True
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+# Prompt schemas
+class PromptCreate(BaseModel):
+    name: str
+    content: str
+
+
+class PromptResponse(BaseModel):
+    id: int
+    chatbot_id: int
+    name: str
+    content: str
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
 # Player schemas
 class PlayerCreate(BaseModel):
+    chatbot_id: int
     name: str
     hero_name: Optional[str] = None
     quirk: Optional[str] = None
@@ -33,12 +91,14 @@ class PlayerResponse(PlayerCreate):
 
 # Session schemas
 class SessionCreate(BaseModel):
+    chatbot_id: int
     player_id: int
     title: Optional[str] = "New Adventure"
 
 
 class SessionResponse(BaseModel):
     id: int
+    chatbot_id: int
     player_id: int
     title: str
     current_location: Optional[str]
@@ -86,6 +146,7 @@ class ChatResponse(BaseModel):
 
 # Character schemas
 class CharacterCreate(BaseModel):
+    chatbot_id: int
     name: str
     hero_name: Optional[str] = None
     quirk: Optional[str] = None
@@ -105,15 +166,16 @@ class CharacterResponse(CharacterCreate):
 
 # Scenario schemas
 class ScenarioCreate(BaseModel):
+    chatbot_id: int
     name: str
     description: Optional[str] = None
     introduction: Optional[str] = None
     location: Optional[str] = None
     initial_state: Optional[Dict[str, Any]] = {}
     active_characters: Optional[List[str]] = []
-    character_pool: Optional[str] = "all"  # "all", "ua_students", "pro_heroes", "villains", "custom"
+    character_pool: Optional[str] = "dynamic"  # "dynamic" (all from DB), "all", "ua_students", "pro_heroes", "villains", "custom"
     custom_character_list: Optional[str] = None
-    max_characters: Optional[int] = 10
+    max_characters: Optional[int] = 0  # 0 = no limit
     is_default: Optional[bool] = False
 
 
@@ -124,3 +186,12 @@ class ScenarioResponse(ScenarioCreate):
 
     class Config:
         from_attributes = True
+
+
+# Message action schemas (for re-submit, edit, delete)
+class MessageActionRequest(BaseModel):
+    """Request to re-submit, edit, or delete a message and get a new response."""
+    action: str  # "resubmit", "edit", "delete"
+    message_id: int
+    new_content: Optional[str] = None  # For edit action
+    model: Optional[str] = None  # Optional model override

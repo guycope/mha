@@ -20,17 +20,30 @@ if [ ! -f .env ]; then
     read -p "Press Enter after you've configured .env..."
 fi
 
-# Check if Docker is running
+# Determine docker command (use sudo if needed)
+DOCKER_CMD="docker"
+COMPOSE_CMD="docker compose"
 if ! docker info > /dev/null 2>&1; then
-    echo "❌ Docker is not running. Please start Docker and try again."
-    exit 1
+    if sudo docker info > /dev/null 2>&1; then
+        echo "🔑 Using sudo for Docker access..."
+        DOCKER_CMD="sudo docker"
+        COMPOSE_CMD="sudo docker compose"
+    else
+        echo "❌ Docker is not running or not accessible."
+        echo ""
+        echo "Try one of these:"
+        echo "  1. Start the Docker service:  sudo systemctl start docker"
+        echo "  2. Add your user to docker group:  sudo usermod -aG docker \$USER"
+        echo "     (then log out and back in)"
+        exit 1
+    fi
 fi
 
 echo "🚀 Starting services..."
 echo ""
 
 # Start Docker Compose
-docker-compose up --build
+$COMPOSE_CMD up --build
 
 echo ""
 echo "✅ Services are running!"

@@ -23,6 +23,7 @@ async def create_player(
         )
     
     player = Player(
+        chatbot_id=player_data.chatbot_id,
         name=player_data.name,
         hero_name=player_data.hero_name,
         quirk=player_data.quirk,
@@ -54,28 +55,37 @@ async def create_player(
 
 @router.get("/", response_model=List[PlayerResponse])
 async def list_players(
+    chatbot_id: int = None,
     db: AsyncSession = Depends(get_db),
 ):
-    """List all players."""
-    result = await db.execute(select(Player).order_by(Player.created_at.desc()))
+    """List all players, optionally filtered by chatbot."""
+    query = select(Player)
+    if chatbot_id is not None:
+        query = query.where(Player.chatbot_id == chatbot_id)
+    query = query.order_by(Player.created_at.desc())
+    result = await db.execute(query)
     return result.scalars().all()
 
 
 @router.get("/default", response_model=PlayerResponse)
 async def get_default_player(
+    chatbot_id: int = None,
     db: AsyncSession = Depends(get_db),
 ):
-    """Get the default player character."""
-    result = await db.execute(
-        select(Player).where(Player.is_default == True)
-    )
+    """Get the default player character, optionally for a specific chatbot."""
+    query = select(Player).where(Player.is_default == True)
+    if chatbot_id is not None:
+        query = query.where(Player.chatbot_id == chatbot_id)
+    result = await db.execute(query)
     player = result.scalar_one_or_none()
     
     # If no default, return the most recently created player
     if not player:
-        result = await db.execute(
-            select(Player).order_by(Player.created_at.desc()).limit(1)
-        )
+        query = select(Player)
+        if chatbot_id is not None:
+            query = query.where(Player.chatbot_id == chatbot_id)
+        query = query.order_by(Player.created_at.desc()).limit(1)
+        result = await db.execute(query)
         player = result.scalar_one_or_none()
     
     if not player:

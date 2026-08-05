@@ -4,7 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from contextlib import asynccontextmanager
 from app.database import init_db
-from app.routers import chat, players, characters, models, prompts, scenarios, wiki
+from app.routers import chat, players, characters, models, prompts, scenarios, wiki, chatbots, settings
 from app.services.seed_data import seed_initial_data
 import os
 
@@ -30,6 +30,8 @@ app.include_router(players.router)
 app.include_router(characters.router)
 app.include_router(models.router)
 app.include_router(prompts.router)
+app.include_router(chatbots.router)
+app.include_router(settings.router)
 app.include_router(scenarios.router)
 app.include_router(wiki.router)
 
@@ -53,6 +55,15 @@ async def serve_characters_page():
     if os.path.exists(characters_file):
         return FileResponse(characters_file)
     return {"message": "Characters page not found."}
+
+
+@app.get("/chat/{chatbot_id}")
+async def serve_chat_page(chatbot_id: int):
+    """Serve the chat page for a specific chatbot."""
+    chat_file = os.path.join(frontend_path, "chat.html")
+    if os.path.exists(chat_file):
+        return FileResponse(chat_file)
+    return {"message": "Chat page not found."}
 
 
 @app.get("/mha/wiki")
