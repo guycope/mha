@@ -96,12 +96,26 @@ class WorldEngine:
         # Get current context (also fetches session)
         context = await self.get_world_context(db, session_id)
 
-        # Get session for chatbot_id
+        # Get session for chatbot_id and in_universe_time
         result = await db.execute(
             select(Session).where(Session.id == session_id)
         )
         session = result.scalar_one_or_none()
         chatbot_id = session.chatbot_id if session else None
+        in_universe_time = session.in_universe_time if session else None
+
+        # Get character memories for characters present in scene
+        characters_present = [c["name"] for c in context.get("characters", [])[:10]]
+        character_memories = await memory_service.get_character_memories(
+            db, session_id, characters_present, limit_per_character=5
+        )
+        global_facts = await memory_service.get_global_facts(db, session_id, limit=10)
+
+        # Add time and memory info to context
+        context["in_universe_time"] = in_universe_time
+        context["character_memories"] = character_memories
+        context["global_facts"] = global_facts
+        context["characters_present"] = characters_present
 
         # Get relevant memories
         memories = await memory_service.search_memories(
@@ -136,12 +150,51 @@ class WorldEngine:
             action_type=action_type,
         )
 
+        # Extract memories from the exchange (character observations + global facts)
+        extraction = await memory_service.extract_memories(
+            db=db,
+            session_id=session_id,
+            player_action=player_action,
+            narrator_response=response,
+            characters_present=characters_present,
+            in_universe_time=in_universe_time or "Unknown",
+            model=model,
+        )
+
+        # Store character memories
+        if extraction.get("character_observations"):
+            await memory_service.store_character_memories(
+                db, session_id, extraction["character_observations"],
+                in_universe_time or "Unknown"
+            )
+
+        # Store global facts
+        if extraction.get("global_facts"):
+            await memory_service.store_global_facts(
+                db, session_id, extraction["global_facts"],
+                in_universe_time or "Unknown"
+            )
+
+        # Handle time advancement (only if player explicitly advances time)
+        time_advanced = False
+        if extraction.get("time_advance") and extraction["time_advance"].lower() != "null":
+            new_time = memory_service.advance_in_universe_time(
+                in_universe_time, extraction["time_advance"]
+            )
+            if session:
+                session.in_universe_time = new_time
+                await db.commit()
+            in_universe_time = new_time
+            time_advanced = True
+
         # Examine and Think don't change the world state
         if action_type in ("examine", "think"):
             return {
                 "response": response,
                 "world_state_update": None,
                 "memory_stored": False,
+                "in_universe_time": in_universe_time,
+                "time_advanced": time_advanced,
             }
 
         # Analyze consequences (only for act and speak)
@@ -168,7 +221,7 @@ class WorldEngine:
 
         # Store significant events
         if consequences.get("new_events"):
-            for event_desc in consequences["new_events"][:2]:  # Limit to 2 events
+            for event_desc in consequences["new_events"][:2]:
                 await memory_service.store_world_event(
                     db=db,
                     session_id=session_id,
@@ -186,6 +239,8 @@ class WorldEngine:
             "response": response,
             "world_state_update": consequences.get("world_changes"),
             "memory_stored": is_memorable,
+            "in_universe_time": in_universe_time,
+            "time_advanced": time_advanced,
         }
 
     async def _build_narrator_prompt(
@@ -241,19 +296,44 @@ class WorldEngine:
         prompt += "\n\n" + content_guidelines
         prompt += "\n\nCurrent context:"
 
+        # In-universe time
+        if context.get("in_universe_time"):
+            try:
+                from datetime import datetime
+                dt = datetime.fromisoformat(context["in_universe_time"])
+                time_str = dt.strftime("%A, %B %d, %Y at %I:%M %p")
+            except (ValueError, TypeError):
+                time_str = context["in_universe_time"]
+            prompt += f"\nIn-universe time: {time_str}"
+
         if context.get("current_location"):
             prompt += f"\nLocation: {context['current_location']}"
         if context.get("current_arc"):
             prompt += f"\nStory arc: {context['current_arc']}"
 
         if context.get("characters"):
-            prompt += "\n\nActive characters:"
+            prompt += "\n\nCharacters present in scene:"
             for char in context["characters"]:
                 prompt += f"\n- {char['name']}"
                 if char.get("hero_name"):
                     prompt += f" ({char['hero_name']})"
                 if char.get("quirk"):
                     prompt += f" - Quirk: {char['quirk']}"
+
+        # Character memories (only for present characters)
+        if context.get("character_memories"):
+            prompt += "\n\nCharacter memories (what each character knows/has observed):"
+            for char_name, mems in context["character_memories"].items():
+                if mems:
+                    prompt += f"\n  {char_name} remembers:"
+                    for mem in mems[-5:]:  # Last 5 memories
+                        prompt += f"\n    - {mem['content']}"
+
+        # Global facts
+        if context.get("global_facts"):
+            prompt += "\n\nEstablished facts:"
+            for fact in context["global_facts"][-10:]:
+                prompt += f"\n- {fact['content']}"
 
         if context.get("recent_events"):
             prompt += "\n\nRecent events:"

@@ -4,8 +4,8 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List, Optional
 from app.database import get_db
-from app.schemas import ChatRequest, ChatResponse, MessageResponse, SessionCreate, SessionResponse
-from app.models import Session, Message, Player
+from app.schemas import ChatRequest, ChatResponse, MessageResponse, SessionCreate, SessionResponse, TimeAdvanceRequest
+from app.models import Session, Message, Player, CharacterMemory
 from app.services import world_engine, memory_service, llm_service
 from sqlalchemy import select
 import json
@@ -239,12 +239,49 @@ async def send_message_stream(
             db.add(narrator_message)
             await db.commit()
 
-            # Send completion signal with message IDs
+            # Extract memories and handle time (non-blocking, best-effort)
+            in_universe_time = session.in_universe_time
+            time_advanced = False
+            try:
+                characters_present = [c.get("name", "") for c in context.get("characters", [])[:10]]
+                extraction = await memory_service.extract_memories(
+                    db=db,
+                    session_id=session_id,
+                    player_action=chat_request.message,
+                    narrator_response=full_response,
+                    characters_present=characters_present,
+                    in_universe_time=in_universe_time or "Unknown",
+                    model=chat_request.model,
+                )
+                if extraction.get("character_observations"):
+                    await memory_service.store_character_memories(
+                        db, session_id, extraction["character_observations"],
+                        in_universe_time or "Unknown"
+                    )
+                if extraction.get("global_facts"):
+                    await memory_service.store_global_facts(
+                        db, session_id, extraction["global_facts"],
+                        in_universe_time or "Unknown"
+                    )
+                if extraction.get("time_advance") and extraction["time_advance"].lower() != "null":
+                    new_time = memory_service.advance_in_universe_time(
+                        in_universe_time, extraction["time_advance"]
+                    )
+                    session.in_universe_time = new_time
+                    await db.commit()
+                    in_universe_time = new_time
+                    time_advanced = True
+            except Exception as e:
+                print(f"Memory extraction error (non-fatal): {e}")
+
+            # Send completion signal with message IDs and time info
             yield json.dumps({
                 "type": "done",
                 "full_response": full_response,
                 "player_message_id": player_message.id,
                 "narrator_message_id": narrator_message.id,
+                "in_universe_time": in_universe_time,
+                "time_advanced": time_advanced,
             }) + "\n"
 
         except Exception as e:

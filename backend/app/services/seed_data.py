@@ -163,7 +163,33 @@ The world is filled with people who have special abilities called "Quirks".
 As a hero student, you'll learn to master your Quirk, face challenges,
 and protect the innocent from villains and disasters.
 
-Remember: Plus Ultra! Go beyond your limits!"""
+Remember: Plus Ultra! Go beyond your limits!""",
+
+    "memory_extraction": """Analyze this roleplay exchange and extract memories.
+
+Current in-universe time: {in_universe_time}
+Characters present in scene: {characters_present}
+Player action: {player_action}
+Narrator response: {narrator_response}
+
+IMPORTANT RULES:
+- Time only advances if the PLAYER explicitly indicates time passing (e.g., "I wake up", "hours later", "the next day", "weeks pass")
+- Do NOT advance time for normal actions like walking, talking, or fighting
+- Only extract memories for characters who are PRESENT in the scene
+- Memories should be what each character personally observed or learned
+- Global facts are objective truths about the world
+
+Respond in JSON format:
+{{
+    "time_advance": null or "30 minutes" or "2 hours" etc (ONLY if player explicitly advances time, otherwise null),
+    "character_observations": {{
+        "Character Name": ["observation 1", "observation 2"]
+    }},
+    "global_facts": ["fact 1", "fact 2"]
+}}
+
+If no time was advanced, set time_advance to null.
+If no characters observed anything noteworthy, return empty lists."""
 }
 
 

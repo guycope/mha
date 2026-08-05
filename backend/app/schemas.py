@@ -104,10 +104,12 @@ class SessionResponse(BaseModel):
     current_location: Optional[str]
     current_arc: Optional[str]
     world_state: Dict[str, Any] = {}
+    in_universe_time: Optional[str] = None
     active_quests: List[str] = []
     created_at: datetime
 
     class Config:
+        from_attributes = True
         from_attributes = True
 
 
@@ -196,3 +198,43 @@ class MessageActionRequest(BaseModel):
     message_id: int
     new_content: Optional[str] = None  # For edit action
     model: Optional[str] = None  # Optional model override
+
+
+# Character Memory schemas
+class CharacterMemoryResponse(BaseModel):
+    id: int
+    session_id: int
+    character_name: str
+    content: str
+    importance: float = 0.5
+    in_universe_time: Optional[str] = None
+    memory_type: str = "observation"
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class GlobalFactResponse(BaseModel):
+    id: int
+    session_id: int
+    content: str
+    importance: float = 0.7
+    in_universe_time: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+# Time advance schemas
+class TimeAdvanceRequest(BaseModel):
+    """Request to advance in-universe time."""
+    amount: str  # e.g., "30 minutes", "2 hours", "1 day", "1 week"
+
+
+class MemoryExtractionResult(BaseModel):
+    """Result of memory extraction from an LLM response."""
+    character_observations: Dict[str, List[str]] = {}  # character_name -> list of observations
+    global_facts: List[str] = []
+    time_advance: Optional[str] = None  # Only if player explicitly advances time

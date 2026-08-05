@@ -3,12 +3,14 @@ from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, VectorParams, PointStruct
 from typing import List, Dict, Any, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, delete as sql_delete
 from app.config import settings
 from app.services.llm_service import llm_service
-from app.models import Message, WorldEvent
+from app.models import Message, WorldEvent, CharacterMemory, GlobalFact, Session
 import uuid
 import json
+from datetime import datetime, timedelta
+import re
 
 
 class MemoryService:
@@ -20,16 +22,12 @@ class MemoryService:
             port=settings.qdrant_port,
         )
         self.collection_name = "mha_memories"
-        # Vector size depends on embedding provider
-        # OpenAI text-embedding-3-small: 1536
-        # Local all-MiniLM-L6-v2: 384
-        # OpenRouter Nemotron-3-embed-1b: 1536
         if settings.embedding_provider == "openrouter":
-            self.vector_size = 1536  # Nemotron-3-embed-1b uses 1536 dimensions
+            self.vector_size = 1536
         elif settings.embedding_provider == "local":
-            self.vector_size = 384  # all-MiniLM-L6-v2 uses 384 dimensions
+            self.vector_size = 384
         else:
-            self.vector_size = 1536  # OpenAI default
+            self.vector_size = 1536
         self._ensure_collection()
 
     def _ensure_collection(self):
@@ -51,20 +49,16 @@ class MemoryService:
         self,
         session_id: int,
         text: str,
-        memory_type: str = "conversation",  # conversation, event, character, world
+        memory_type: str = "conversation",
         metadata: Dict[str, Any] = None,
     ) -> str:
         """Store a memory in both Qdrant (vector) and PostgreSQL (structured)."""
-        # Generate embedding
         embedding = await llm_service.embed([text])
         vector = embedding[0]
-
-        # Create memory ID
         memory_id = str(uuid.uuid4())
 
-        # Store in Qdrant
         point = PointStruct(
-            id=uuid.uuid4().int % (2**63),  # Qdrant needs integer IDs
+            id=uuid.uuid4().int % (2**63),
             vector=vector,
             payload={
                 "memory_id": memory_id,
@@ -78,7 +72,6 @@ class MemoryService:
             collection_name=self.collection_name,
             points=[point],
         )
-
         return memory_id
 
     async def search_memories(
@@ -90,14 +83,10 @@ class MemoryService:
     ) -> List[Dict[str, Any]]:
         """Search for relevant memories using semantic search."""
         limit = limit or settings.memory_top_k
-
-        # Generate query embedding
         embedding = await llm_service.embed([query])
         vector = embedding[0]
 
-        # Build search filter
         from qdrant_client.models import Filter, FieldCondition, MatchValue
-        
         search_filter = None
         if session_id or memory_type:
             conditions = []
@@ -109,11 +98,9 @@ class MemoryService:
                 conditions.append(
                     FieldCondition(key="memory_type", match=MatchValue(value=memory_type))
                 )
-            
             if conditions:
                 search_filter = Filter(must=conditions)
 
-        # Search Qdrant
         results = self.client.search(
             collection_name=self.collection_name,
             query_vector=vector,
@@ -130,7 +117,6 @@ class MemoryService:
                     "metadata": result.payload["metadata"],
                     "score": result.score,
                 })
-
         return memories
 
     async def get_recent_messages(
@@ -147,10 +133,7 @@ class MemoryService:
             .limit(limit)
         )
         messages = result.scalars().all()
-
-        # Reverse to chronological order
         messages = list(reversed(messages))
-
         return [
             {
                 "role": "assistant" if msg.role in ["narrator", "character"] else "user",
@@ -184,7 +167,6 @@ class MemoryService:
         await db.commit()
         await db.refresh(event)
 
-        # Also store in vector memory
         event_text = f"{title}: {description}"
         await self.store_memory(
             session_id=session_id,
@@ -192,8 +174,205 @@ class MemoryService:
             memory_type="event",
             metadata={"event_id": event.id, "importance": importance},
         )
-
         return event.id
+
+    # --- Character Memory Methods ---
+
+    async def store_character_memories(
+        self,
+        db: AsyncSession,
+        session_id: int,
+        character_observations: Dict[str, List[str]],
+        in_universe_time: str,
+    ):
+        """Store per-character memories from an exchange."""
+        for char_name, observations in character_observations.items():
+            for obs in observations:
+                if not obs.strip():
+                    continue
+                memory = CharacterMemory(
+                    session_id=session_id,
+                    character_name=char_name,
+                    content=obs,
+                    importance=0.5,
+                    in_universe_time=in_universe_time,
+                    memory_type="observation",
+                )
+                db.add(memory)
+        await db.commit()
+
+    async def store_global_facts(
+        self,
+        db: AsyncSession,
+        session_id: int,
+        facts: List[str],
+        in_universe_time: str,
+    ):
+        """Store global facts about the world."""
+        for fact in facts:
+            if not fact.strip():
+                continue
+            global_fact = GlobalFact(
+                session_id=session_id,
+                content=fact,
+                importance=0.7,
+                in_universe_time=in_universe_time,
+            )
+            db.add(global_fact)
+        await db.commit()
+
+    async def get_character_memories(
+        self,
+        db: AsyncSession,
+        session_id: int,
+        character_names: List[str],
+        limit_per_character: int = 10,
+    ) -> Dict[str, List[Dict[str, Any]]]:
+        """Get recent memories for specific characters (only those present in scene)."""
+        result = {}
+        for name in character_names:
+            mem_result = await db.execute(
+                select(CharacterMemory)
+                .where(
+                    CharacterMemory.session_id == session_id,
+                    CharacterMemory.character_name == name,
+                )
+                .order_by(CharacterMemory.created_at.desc())
+                .limit(limit_per_character)
+            )
+            memories = mem_result.scalars().all()
+            result[name] = [
+                {
+                    "content": m.content,
+                    "importance": m.importance,
+                    "in_universe_time": m.in_universe_time,
+                    "memory_type": m.memory_type,
+                }
+                for m in reversed(memories)
+            ]
+        return result
+
+    async def get_global_facts(
+        self,
+        db: AsyncSession,
+        session_id: int,
+        limit: int = 20,
+    ) -> List[Dict[str, Any]]:
+        """Get global facts for the session."""
+        result = await db.execute(
+            select(GlobalFact)
+            .where(GlobalFact.session_id == session_id)
+            .order_by(GlobalFact.created_at.desc())
+            .limit(limit)
+        )
+        facts = result.scalars().all()
+        return [
+            {
+                "content": f.content,
+                "importance": f.importance,
+                "in_universe_time": f.in_universe_time,
+            }
+            for f in reversed(facts)
+        ]
+
+    # --- Time Tracking Methods ---
+
+    @staticmethod
+    def parse_time_advance(time_str: str) -> Optional[timedelta]:
+        """Parse a time advance string like '30 minutes', '2 hours', '1 day' into a timedelta."""
+        if not time_str or time_str.lower() == "null":
+            return None
+
+        time_str = time_str.strip().lower()
+
+        patterns = [
+            (r'(\d+)\s*minute', 'minutes'),
+            (r'(\d+)\s*min', 'minutes'),
+            (r'(\d+)\s*hour', 'hours'),
+            (r'(\d+)\s*hr', 'hours'),
+            (r'(\d+)\s*day', 'days'),
+            (r'(\d+)\s*week', 'weeks'),
+            (r'(\d+)\s*month', 'days'),  # approximate
+        ]
+
+        for pattern, unit in patterns:
+            match = re.search(pattern, time_str)
+            if match:
+                amount = int(match.group(1))
+                if unit == 'minutes':
+                    return timedelta(minutes=amount)
+                elif unit == 'hours':
+                    return timedelta(hours=amount)
+                elif unit == 'days':
+                    return timedelta(days=amount)
+                elif unit == 'weeks':
+                    return timedelta(weeks=amount)
+
+        return None
+
+    @staticmethod
+    def advance_in_universe_time(current_time: Optional[str], advance_str: str) -> str:
+        """Advance the in-universe time by the given amount."""
+        delta = MemoryService.parse_time_advance(advance_str)
+        if delta is None:
+            return current_time or datetime.now().isoformat()
+
+        if current_time:
+            try:
+                current = datetime.fromisoformat(current_time)
+            except ValueError:
+                current = datetime.now()
+        else:
+            current = datetime.now()
+
+        new_time = current + delta
+        return new_time.isoformat()
+
+    async def extract_memories(
+        self,
+        db: AsyncSession,
+        session_id: int,
+        player_action: str,
+        narrator_response: str,
+        characters_present: List[str],
+        in_universe_time: str,
+        model: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Use LLM to extract character memories and global facts from an exchange."""
+        from app.services.seed_data import MHA_PROMPTS
+
+        extraction_prompt = MHA_PROMPTS.get("memory_extraction", "")
+        if not extraction_prompt:
+            return {"character_observations": {}, "global_facts": [], "time_advance": None}
+
+        formatted = extraction_prompt.format(
+            in_universe_time=in_universe_time or "Unknown",
+            characters_present=", ".join(characters_present) if characters_present else "None",
+            player_action=player_action,
+            narrator_response=narrator_response[:2000],  # Truncate to avoid token limits
+        )
+
+        try:
+            response = await llm_service.chat(
+                messages=[
+                    {"role": "system", "content": "You are a memory extraction system. Respond ONLY with valid JSON."},
+                    {"role": "user", "content": formatted},
+                ],
+                temperature=0.1,
+                max_tokens=1024,
+                model=model,
+                response_format={"type": "json_object"},
+            )
+
+            result = json.loads(response)
+            return {
+                "character_observations": result.get("character_observations", {}),
+                "global_facts": result.get("global_facts", []),
+                "time_advance": result.get("time_advance"),
+            }
+        except Exception as e:
+            print(f"Error extracting memories: {e}")
+            return {"character_observations": {}, "global_facts": [], "time_advance": None}
 
 
 memory_service = MemoryService()

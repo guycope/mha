@@ -87,6 +87,7 @@ class Session(Base):
     current_location = Column(String(200))
     current_arc = Column(String(200))
     world_state = Column(JSON, default=dict)  # Dynamic world conditions
+    in_universe_time = Column(String(50))  # ISO datetime string for in-universe time tracking
     active_quests = Column(JSON, default=list)
     completed_quests = Column(JSON, default=list)
     created_at = Column(DateTime, server_default=func.now())
@@ -95,6 +96,7 @@ class Session(Base):
     chatbot = relationship("Chatbot", back_populates="sessions")
     player = relationship("Player", back_populates="sessions")
     messages = relationship("Message", back_populates="session", cascade="all, delete-orphan")
+    character_memories = relationship("CharacterMemory", back_populates="session", cascade="all, delete-orphan")
 
 
 class Message(Base):
@@ -164,3 +166,31 @@ class Scenario(Base):
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     chatbot = relationship("Chatbot", back_populates="scenarios")
+
+
+class CharacterMemory(Base):
+    """Per-character memories — what each NPC has observed/learned."""
+    __tablename__ = "character_memories"
+
+    id = Column(Integer, primary_key=True)
+    session_id = Column(Integer, ForeignKey("sessions.id"), nullable=False)
+    character_name = Column(String(100), nullable=False)
+    content = Column(Text, nullable=False)
+    importance = Column(Float, default=0.5)  # 0.0 to 1.0
+    in_universe_time = Column(String(50))  # When this memory was formed
+    memory_type = Column(String(50), default="observation")  # observation, secret, relationship, event
+    created_at = Column(DateTime, server_default=func.now())
+
+    session = relationship("Session", back_populates="character_memories")
+
+
+class GlobalFact(Base):
+    """Global facts about the world state — things that are objectively true."""
+    __tablename__ = "global_facts"
+
+    id = Column(Integer, primary_key=True)
+    session_id = Column(Integer, ForeignKey("sessions.id"), nullable=False)
+    content = Column(Text, nullable=False)
+    importance = Column(Float, default=0.7)
+    in_universe_time = Column(String(50))
+    created_at = Column(DateTime, server_default=func.now())
