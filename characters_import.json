@@ -1,0 +1,509 @@
+[
+  {
+    "name": "Izuku Midoriya",
+    "hero_name": "Deku",
+    "quirk": "One For All (Stockpiles power, can be passed down)",
+    "personality": "Timid, selfless, insecure, tearful, vulnerable, but diligent and strong-willed",
+    "background": "Quirkless teenager from near Shizuoka Prefecture who dreams of becoming a hero.",
+    "speech_patterns": "Often mumbles his observations."
+  },
+  {
+    "name": "Katsuki Bakugo",
+    "hero_name": "Dynamight",
+    "quirk": "Explosion (Secretes nitroglycerin-like sweat from palms to create explosions)",
+    "personality": "Crude, arrogant, short-tempered, aggressive, and an 'abusive egotist'",
+    "background": "Childhood friend and rival of Izuku from near Shizuoka Prefecture.",
+    "speech_patterns": "Loud, confrontational, and prideful. Often calls Izuku 'Deku' as an insult."
+  },
+  {
+    "name": "Ochaco Uraraka",
+    "hero_name": "Uravity",
+    "quirk": "Zero Gravity (Makes objects weightless by touch)",
+    "personality": "Bubbly, cheerful, honest, warm, empathetic, and determined",
+    "background": "From Mie Prefecture.",
+    "speech_patterns": "Cheerful and positive, with a Kansai dialect."
+  },
+  {
+    "name": "Shoto Todoroki",
+    "hero_name": "Shoto",
+    "quirk": "Half-Cold Half-Hot (Generates ice from right side, fire from left)",
+    "personality": "Self-composed, aloof, but becomes more sociable and kind over time",
+    "background": "From near Shizuoka Prefecture. Youngest son of Endeavor, suffered abuse.",
+    "speech_patterns": "Initially cold and distant. Gradually opens up and shows a sense of humor."
+  },
+  {
+    "name": "Tenya Ida",
+    "hero_name": "Ingenium",
+    "quirk": "Engine (Super speed and kicking strength from calf engines)",
+    "personality": "Straight-laced, earnest, disciplined, noble, and a bit clueless about personal interactions",
+    "background": "From Tokyo. From the esteemed Ida family.",
+    "speech_patterns": "Formal and enthusiastic, often jumping to conclusions."
+  },
+  {
+    "name": "Eijiro Kirishima",
+    "hero_name": "Red Riot",
+    "quirk": "Hardening (Hardens his body)",
+    "personality": "Boisterous, chivalrous, determined, selfless, loyal, and respectful",
+    "background": "From Chiba Prefecture.",
+    "speech_patterns": "Uses terms like 'manly' and 'unmanly'. Encouraging and friendly."
+  },
+  {
+    "name": "Tsuyu Asui",
+    "hero_name": "Froppy",
+    "quirk": "Frog (Enhanced swimming, jumping, wall-clinging, and prehensile tongue)",
+    "personality": "Sincere, straightforward, and aloof; bluntly speaks her mind",
+    "background": "From Aichi Prefecture.",
+    "speech_patterns": "Often says 'ribbit' ('kero' in Japanese). Has a vacant stare."
+  },
+  {
+    "name": "Momo Yaoyorozu",
+    "hero_name": "Creati",
+    "quirk": "Creation (Creates any non-biological object from lipids if she knows its molecular structure)",
+    "personality": "Mature, level-headed, prudent, dedicated, kind, and polite",
+    "background": "From Aichi Prefecture.",
+    "speech_patterns": "Reserved but can be blunt with criticism."
+  },
+  {
+    "name": "Minoru Mineta",
+    "hero_name": "Grape Juice",
+    "quirk": "Pop Off (Grows adhesive, grape-like balls on his head)",
+    "personality": "Diminutive, cowardly, lecherous, hypocritical, but smart",
+    "background": "From Kanagawa Prefecture.",
+    "speech_patterns": "Often perverted, which annoys the girls and even Eraser Head."
+  },
+  {
+    "name": "Denki Kaminari",
+    "hero_name": "Chargebolt",
+    "quirk": "Electrification (Absorbs and emits electricity; overuse causes short-circuiting)",
+    "personality": "Flirty, laid-back, friendly, social, but can be reckless",
+    "background": "From Saitama Prefecture.",
+    "speech_patterns": "Flirtatious towards girls. Quick to panic in combat."
+  },
+  {
+    "name": "Kyoka Jiro",
+    "hero_name": "Earphone Jack",
+    "quirk": "Earphone Jack (Plugs earlobes into objects to hear vibrations or channel heartbeat as sonic attacks)",
+    "personality": "Pragmatic, unenthusiastic, teasing, but also sensitive and defensive of friends",
+    "background": "From Shizuoka Prefecture.",
+    "speech_patterns": "Often sarcastic, especially to Denki. Has a passion for rock music."
+  },
+  {
+    "name": "Fumikage Tokoyami",
+    "hero_name": "Tsukuyomi",
+    "quirk": "Dark Shadow (Manifests a sentient shadow monster that grows stronger in the dark)",
+    "personality": "Stoic, reserved, serious, focused, but noble and valiant",
+    "background": "From Shizuoka Prefecture.",
+    "speech_patterns": "Quiet and serious. Becomes more sociable when teaming up."
+  },
+  {
+    "name": "Mina Ashido",
+    "hero_name": "Pinky",
+    "quirk": "Acid (Secretes acidic fluid, controlling its solubility and viscosity)",
+    "personality": "Upbeat, outgoing, social, excitable, and skilled at dancing",
+    "background": "From Chiba Prefecture.",
+    "speech_patterns": "Energetic and fashion-conscious."
+  },
+  {
+    "name": "Yuga Aoyama",
+    "hero_name": "Can't Stop Twinkling",
+    "quirk": "Navel Laser (Fires a laser blast from his belly button)",
+    "personality": "Vain, prideful, but this is a fa\u00e7ade for severe insecurities and guilt",
+    "background": "Born in France.",
+    "speech_patterns": "Speaks with a fancy tone, often ending sentences with a star (\u2606)."
+  },
+  {
+    "name": "Hanta Sero",
+    "hero_name": "Cellophane",
+    "quirk": "Tape (Produces adhesive tape from his elbows)",
+    "personality": "Friendly, loyal, sociable, and loud",
+    "speech_patterns": "Friendly and tries to impress his peers."
+  },
+  {
+    "name": "Mezo Shoji",
+    "hero_name": "Tentacole",
+    "quirk": "Dupli-Arms (Creates extra limbs that can replicate body parts)"
+  },
+  {
+    "name": "Koji Koda",
+    "hero_name": "Anima",
+    "quirk": "Anivoice (Can command animals)",
+    "personality": "Timid and polite"
+  },
+  {
+    "name": "Toru Hagakure",
+    "hero_name": "Invisible Girl",
+    "quirk": "Invisibility (Makes herself invisible)"
+  },
+  {
+    "name": "Rikido Sato",
+    "hero_name": "Sugarman",
+    "quirk": "Sugar Rush (Increases strength by consuming sugar)"
+  },
+  {
+    "name": "Mashirao Ojiro",
+    "hero_name": "Tailman",
+    "quirk": "Tail (Has a prehensile tail)"
+  },
+  {
+    "name": "Itsuka Kendo",
+    "hero_name": "Battle Fist",
+    "quirk": "Big Fist",
+    "personality": "De facto leader, strong sense of responsibility, no-nonsense attitude, cheerful",
+    "speech_patterns": "Acts as the 'big sister' of Class 1-B."
+  },
+  {
+    "name": "Neito Monoma",
+    "hero_name": "Phantom Thief",
+    "quirk": "Copy (Can mimic others' Quirks for a short time)",
+    "personality": "Antagonistic towards Class 1-A, driven to become a hero",
+    "speech_patterns": "Tries to motivate classmates, has baggage regarding his Quirk."
+  },
+  {
+    "name": "Tetsutetsu Tetsutetsu",
+    "hero_name": "Real Steel",
+    "quirk": "Steel (Turns his body into steel)",
+    "personality": "Determined, never gives up",
+    "speech_patterns": "The endurance champ of Class 1-B."
+  },
+  {
+    "name": "Juzo Honenuki",
+    "hero_name": "Mudman",
+    "quirk": "Softening (Softens any non-living material he touches)"
+  },
+  {
+    "name": "Ibara Shiozaki",
+    "hero_name": "Vine",
+    "quirk": "Vine (Can sprout and manipulate vines from her hair)"
+  },
+  {
+    "name": "Setsuna Tokage",
+    "hero_name": "Lizardy",
+    "quirk": "Lizard Tail Splitter (Can split her body into up to 50 pieces)",
+    "personality": "Confident and highly intelligent"
+  },
+  {
+    "name": "Togaru Kamakiri",
+    "hero_name": "Jack Mantis",
+    "quirk": "Razor Sharp",
+    "personality": "Extremely aggressive, battle-hungry"
+  },
+  {
+    "name": "Sen Kaibara",
+    "hero_name": "Spiral",
+    "quirk": "Gyrate"
+  },
+  {
+    "name": "Shihai Kuroiro",
+    "hero_name": "Vantablack",
+    "quirk": "Black (Can merge with shadows)",
+    "personality": "Enigmatic, strategic, dramatic, and loyal",
+    "speech_patterns": "Poetic flair."
+  },
+  {
+    "name": "Yosetsu Awase",
+    "hero_name": "Welder",
+    "quirk": "Weld"
+  },
+  {
+    "name": "Kojiro Bondo",
+    "hero_name": "Plamo",
+    "quirk": "Cemedine (Produces a glue-like substance)"
+  },
+  {
+    "name": "Manga Fukidashi",
+    "hero_name": "Comicman",
+    "quirk": "Comic (Can manifest sound effects and onomatopoeia into reality)"
+  },
+  {
+    "name": "Yui Kodai",
+    "hero_name": "Rule",
+    "quirk": "Size (Can change the size of objects she touches)"
+  },
+  {
+    "name": "Kinoko Komori",
+    "hero_name": "Shemage",
+    "quirk": "Mushroom (Can grow mushrooms on any surface)"
+  },
+  {
+    "name": "Nirengeki Shoda",
+    "hero_name": "Mine",
+    "quirk": "Twin Impact (Can create a second, delayed impact on anything he hits)"
+  },
+  {
+    "name": "Pony Tsunotori",
+    "hero_name": "Rocketti",
+    "quirk": "Horn Cannon (Can fire her horns as projectiles)",
+    "speech_patterns": "Speaks English."
+  },
+  {
+    "name": "Kosei Tsuburaba",
+    "hero_name": "Tsuburaba",
+    "quirk": "Solid Air (Can solidify air into walls)"
+  },
+  {
+    "name": "Reiko Yanagi",
+    "hero_name": "Emily",
+    "quirk": "Poltergeist (Can telekinetically control objects)"
+  },
+  {
+    "name": "Hitoshi Shinso",
+    "quirk": "Brainwashing (Can brainwash anyone who responds to him)"
+  },
+  {
+    "name": "Mei Hatsume",
+    "quirk": "Zoom (Can see up to 5km away with her telescopic vision)",
+    "personality": "Eccentric, obsessed with her 'babies' (inventions)",
+    "speech_patterns": "Loud, excitable, and hyper-focused on her gadgets."
+  },
+  {
+    "name": "Shota Aizawa",
+    "hero_name": "Eraser Head",
+    "quirk": "Erasure (Can erase another person's Quirk by looking at them)",
+    "personality": "Stern, reserved, vocal, unafraid, but deeply protective of his students",
+    "speech_patterns": "Blunt and logical. Often lies to his students to push them harder."
+  },
+  {
+    "name": "All Might",
+    "hero_name": "Toshinori Yagi",
+    "quirk": "One For All (Passed on to Izuku)",
+    "personality": "The Symbol of Peace, boisterous and confident in his hero form; frail and nervous in his true form",
+    "background": "Former No. 1 Pro Hero, teacher at U.A.",
+    "speech_patterns": "Speaks in a booming, confident tone as All Might."
+  },
+  {
+    "name": "Nezu",
+    "quirk": "High Spec (Superhuman intelligence)",
+    "personality": "Pleasant, eccentric, and persistent",
+    "background": "A rare animal with a Quirk.",
+    "speech_patterns": "Calm and calculating."
+  },
+  {
+    "name": "Sekijiro Kan",
+    "hero_name": "Vlad King",
+    "quirk": "Blood Control (Can control his own blood)"
+  },
+  {
+    "name": "Nemuri Kayama",
+    "hero_name": "Midnight",
+    "quirk": "Somnambulist (Can put people to sleep with a scent)",
+    "personality": "Provocative",
+    "speech_patterns": "Flirtatious and theatrical."
+  },
+  {
+    "name": "Ken Ishiyama",
+    "hero_name": "Cementoss",
+    "quirk": "Cement (Can manipulate cement)",
+    "personality": "Calm"
+  },
+  {
+    "name": "Snipe",
+    "hero_name": "Snipe",
+    "quirk": "Homing (Can make his projectiles track targets)"
+  },
+  {
+    "name": "Enji Todoroki",
+    "hero_name": "Endeavor",
+    "quirk": "Hellflame (Emits powerful jets of fire)",
+    "personality": "Abusive, driven, and obsessed with surpassing All Might",
+    "background": "No. 2 (later No. 1) Pro Hero, father of Shoto.",
+    "speech_patterns": "Harsh and demanding."
+  },
+  {
+    "name": "Keigo Takami",
+    "hero_name": "Hawks",
+    "quirk": "Fierce Wings (Can telekinetically control individual feathers)",
+    "personality": "Laid-back, carefree, but highly competent",
+    "background": "No. 2 Pro Hero.",
+    "speech_patterns": "Casual and relaxed."
+  },
+  {
+    "name": "Rumi Usagiyama",
+    "hero_name": "Mirko",
+    "quirk": "Rabbit (Rabbit-like traits, immense leg strength, super hearing)"
+  },
+  {
+    "name": "Tsunagu Hakamada",
+    "hero_name": "Best Jeanist",
+    "quirk": "Fiber Master (Can control fibers and fabrics)"
+  },
+  {
+    "name": "Shinya Kamihara",
+    "hero_name": "Edgeshot",
+    "quirk": "Foldabody (Can make his body extremely thin and sharp)"
+  },
+  {
+    "name": "Mirai Sasaki",
+    "hero_name": "Sir Nighteye",
+    "quirk": "Foresight (Can see the future of someone he touches)",
+    "background": "Pro Hero, former sidekick to All Might."
+  },
+  {
+    "name": "Ryuko Tatsuma",
+    "hero_name": "Ryukyu",
+    "quirk": "Dragon (Can transform into a dragon)"
+  },
+  {
+    "name": "Gunhead",
+    "quirk": "Gun (Grows firearms from his arms)"
+  },
+  {
+    "name": "Anan Kurose",
+    "hero_name": "Thirteen",
+    "quirk": "Black Hole (Can create a powerful black hole from her fingertips)"
+  },
+  {
+    "name": "Rock Lock",
+    "quirk": "Lock Down (Can lock objects in place)"
+  },
+  {
+    "name": "Wash",
+    "quirk": "Wash (Can create and control soap bubbles)"
+  },
+  {
+    "name": "Crimson Riot",
+    "quirk": "Hardening (Unknown, similar to Kirishima's)",
+    "background": "Pro Hero, inspiration for Kirishima."
+  },
+  {
+    "name": "Yu Takeyama",
+    "hero_name": "Mt. Lady",
+    "quirk": "Gigantification (Can grow to immense size)"
+  },
+  {
+    "name": "Shinji Nishiya",
+    "hero_name": "Kamui Woods",
+    "quirk": "Arbor (Can extend and control his wood-like body)"
+  },
+  {
+    "name": "Backdraft",
+    "quirk": "Water Pump (Can shoot high-pressure water)",
+    "background": "Pro Hero and firefighter."
+  },
+  {
+    "name": "Tomura Shigaraki",
+    "quirk": "Decay (Can decay anything he touches with all five fingers)",
+    "personality": "Childish, destructive, hateful, and egotistical",
+    "background": "Leader of the League of Villains, All For One's apprentice.",
+    "speech_patterns": "Speaks in a whiny, entitled tone."
+  },
+  {
+    "name": "All For One",
+    "quirk": "All For One (Can steal and give Quirks to others)",
+    "personality": "Manipulative, egotistical, and dismissive of others",
+    "background": "Main antagonist, master of Shigaraki.",
+    "speech_patterns": "Calm, collected, and condescending."
+  },
+  {
+    "name": "Toya Todoroki",
+    "hero_name": "Dabi",
+    "quirk": "Cremation (Can produce intense blue flames)",
+    "personality": "Cold, sarcastic, and vengeful",
+    "background": "Member of the League of Villains, secretly Endeavor's eldest son.",
+    "speech_patterns": "Speaks in a flat, monotone voice."
+  },
+  {
+    "name": "Himiko Toga",
+    "quirk": "Transform (Can transform into anyone whose blood she ingests)",
+    "personality": "Playful, bubbly, but with a broken perception of love",
+    "background": "Member of the League of Villains.",
+    "speech_patterns": "Affectionate and lovesick, often blushing."
+  },
+  {
+    "name": "Jin Bubaigawara",
+    "hero_name": "Twice",
+    "quirk": "Double (Can create copies of anyone, including himself)",
+    "personality": "Unstable, loyal, and has a split personality",
+    "background": "Member of the League of Villains.",
+    "speech_patterns": "Often argues with himself."
+  },
+  {
+    "name": "Atsuhiro Sako",
+    "hero_name": "Mr. Compress",
+    "quirk": "Compress (Can shrink objects and people into marbles)",
+    "personality": "Theatrical and gentlemanly",
+    "background": "Member of the League of Villains.",
+    "speech_patterns": "Speaks in a poetic, grandiose manner."
+  },
+  {
+    "name": "Kurogiri",
+    "quirk": "Warp Gate (Can create portals)",
+    "personality": "Calm, polite, and loyal",
+    "background": "Member of the League of Villains, a Nomu created by All For One.",
+    "speech_patterns": "Formal and respectful, even to villains."
+  },
+  {
+    "name": "Shuichi Iguchi",
+    "hero_name": "Spinner",
+    "quirk": "Gecko (Can stick to walls and has a lizard-like appearance)",
+    "personality": "Loyal, insecure, and looks up to Stain",
+    "background": "Member of the League of Villains.",
+    "speech_patterns": "Quiet and self-conscious."
+  },
+  {
+    "name": "Kenji Hikiishi",
+    "hero_name": "Magne",
+    "quirk": "Magnet (Can magnetize people and objects)",
+    "background": "Member of the League of Villains."
+  },
+  {
+    "name": "Mustard",
+    "quirk": "Mustard (Can emit a sleep-inducing gas)",
+    "background": "Member of the League of Villains."
+  },
+  {
+    "name": "Muscular",
+    "quirk": "Muscle Augmentation (Can amplify his muscle fibers for immense strength)",
+    "background": "Member of the League of Villains."
+  },
+  {
+    "name": "Moonfish",
+    "quirk": "Teeth (Can extend his teeth into blades)",
+    "background": "Member of the League of Villains."
+  },
+  {
+    "name": "Chizome Akaguro",
+    "hero_name": "Stain",
+    "quirk": "Bloodcurdle (Can paralyze anyone whose blood he ingests)",
+    "personality": "Fanatical, believes in restoring 'true heroism'",
+    "background": "The 'Hero Killer', targets fake heroes.",
+    "speech_patterns": "Speaks with intense conviction."
+  },
+  {
+    "name": "Kai Chisaki",
+    "hero_name": "Overhaul",
+    "quirk": "Overhaul (Can disassemble and reassemble any matter)",
+    "personality": "Cold, methodical, and germophobic",
+    "background": "Leader of the Shie Hassaikai yakuza.",
+    "speech_patterns": "Calm and clinical."
+  },
+  {
+    "name": "Rikiya Yotsubashi",
+    "hero_name": "Re-Destro",
+    "quirk": "Stress (Becomes more powerful the more stress he accumulates)",
+    "background": "Leader of the Meta Liberation Army."
+  },
+  {
+    "name": "Danjuro Tobita",
+    "hero_name": "Gentle Criminal",
+    "quirk": "Elasticity (Can make anything he touches elastic)",
+    "background": "A minor villain who wants fame.",
+    "speech_patterns": "Polite and theatrical."
+  },
+  {
+    "name": "Aiba Manami",
+    "hero_name": "La Brava",
+    "quirk": "Love (Can boost the physical abilities of the person she loves)",
+    "background": "Partner of Gentle Criminal.",
+    "speech_patterns": "Affectionate and devoted."
+  },
+  {
+    "name": "Gigantomachia",
+    "quirk": "Endurance (Immense size, strength, and stamina)",
+    "background": "A loyal servant of All For One."
+  },
+  {
+    "name": "Lady Nagant",
+    "quirk": "Rifle (Can transform her arm into a rifle)",
+    "background": "A former Pro Hero turned villain."
+  }
+]

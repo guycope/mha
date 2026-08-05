@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MHA Wiki Integration - My Hero Academia RP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .hero-title {
+            font-family: 'Bangers', cursive;
+            letter-spacing: 2px;
+        }
+        
+        .wiki-card {
+            transition: all 0.3s ease;
+        }
+        
+        .wiki-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+        
+        .progress-bar {
+            transition: width 0.5s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="hero-title text-6xl text-yellow-400 mb-2">WIKI INTEGRATION</h1>
+            <p class="text-xl text-gray-300">Import Characters from External Sources</p>
+            <div class="mt-4 flex gap-4 justify-center">
+                <a href="/" class="inline-block px-6 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm font-semibold transition-colors">
+                    ← Back to Chat
+                </a>
+                <a href="/mha/characters" class="inline-block px-6 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm font-semibold transition-colors">
+                    View Characters
+                </a>
+            </div>
+        </header>
+
+        <!-- Import Status -->
+        <div id="import-status" class="hidden bg-gray-800 rounded-lg p-6 mb-6 shadow-xl">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-bold text-yellow-400">Import Progress</h2>
+                <button onclick="hideImportStatus()" class="text-gray-400 hover:text-white">&times;</button>
+            </div>
+            <div class="mb-4">
+                <div class="flex justify-between text-sm mb-2">
+                    <span id="import-message">Importing characters...</span>
+                    <span id="import-progress-text">0%</span>
+                </div>
+                <div class="w-full bg-gray-700 rounded-full h-4">
+                    <div id="import-progress-bar" class="progress-bar bg-yellow-500 h-4 rounded-full" style="width: 0%"></div>
+                </div>
+            </div>
+            <div id="import-log" class="bg-gray-900 rounded p-4 max-h-64 overflow-y-auto font-mono text-sm">
+                <!-- Import logs will appear here -->
+            </div>
+        </div>
+
+        <!-- Wiki Sources -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <!-- My Hero Academia Fandom Wiki -->
+            <div class="wiki-card bg-gray-800 rounded-lg p-6 shadow-xl">
+                <div class="flex items-start justify-between mb-4">
+                    <div>
+                        <h3 class="text-2xl font-bold text-yellow-400 mb-2">MHA Fandom Wiki</h3>
+                        <p class="text-gray-400 text-sm">myheroacademia.fandom.com</p>
+                    </div>
+                    <span class="bg-green-600 text-xs px-3 py-1 rounded-full">Recommended</span>
+                </div>
+                <p class="text-gray-300 mb-4">
+                    Comprehensive database of My Hero Academia characters from the official fandom wiki. 
+                    Includes detailed character information, quirks, backgrounds, and relationships.
+                </p>
+                <div class="space-y-3 mb-4">
+                    <div class="flex items-center text-sm">
+                        <span class="text-green-400 mr-2">✓</span>
+                        <span>500+ characters</span>
+                    </div>
+                    <div class="flex items-center text-sm">
+                        <span class="text-green-400 mr-2">✓</span>
+                        <span>Detailed character profiles</span>
+                    </div>
+                    <div class="flex items-center text-sm">
+                        <span class="text-green-400 mr-2">✓</span>
+                        <span>Regular updates</span>
+                    </div>
+                </div>
+                <button onclick="importFromFandom()" class="w-full bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold py-3 px-6 rounded-lg transition-colors">
+                    📥 Import from Fandom Wiki
+                </button>
+            </div>
+
+            <!-- Custom URL Import -->
+            <div class="wiki-card bg-gray-800 rounded-lg p-6 shadow-xl">
+                <div class="flex items-start justify-between mb-4">
+                    <div>
+                        <h3 class="text-2xl font-bold text-yellow-400 mb-2">Custom URL</h3>
+                        <p class="text-gray-400 text-sm">Import from any wiki or website</p>
+                    </div>
+                    <span class="bg-blue-600 text-xs px-3 py-1 rounded-full">Advanced</span>
+                </div>
+                <p class="text-gray-300 mb-4">
+                    Import characters from any wiki or website by providing a URL. 
+                    The system will attempt to parse character information from the page.
+                </p>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-2">Wiki URL</label>
+                    <input type="url" id="custom-url" placeholder="https://example.com/wiki/characters" 
+                           class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-2">Character List Selector (CSS)</label>
+                    <input type="text" id="css-selector" placeholder=".character-list, #characters, table.wikia-table" 
+                           class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                    <p class="text-xs text-gray-400 mt-1">Optional: CSS selector to find character list</p>
+                </div>
+                <button onclick="importFromCustomUrl()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg transition-colors">
+                    📥 Import from Custom URL
+                </button>
+            </div>
+        </div>
+
+        <!-- Manual Character Entry -->
+        <div class="bg-gray-800 rounded-lg p-6 shadow-xl mb-8">
+            <h2 class="text-2xl font-bold text-yellow-400 mb-4">Manual Character Entry</h2>
+            <p class="text-gray-300 mb-4">
+                Add characters manually by entering their details below. Useful for adding specific characters 
+                or correcting imported data.
+            </p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label class="block text-sm font-medium mb-2">Character Name *</label>
+                    <input type="text" id="manual-name" placeholder="e.g., Izuku Midoriya" 
+                           class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Hero Name</label>
+                    <input type="text" id="manual-hero-name" placeholder="e.g., Deku" 
+                           class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">Quirk</label>
+                <input type="text" id="manual-quirk" placeholder="e.g., One For All" 
+                       class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">Personality</label>
+                <textarea id="manual-personality" rows="2" placeholder="Describe the character's personality..."
+                          class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400"></textarea>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">Background</label>
+                <textarea id="manual-background" rows="2" placeholder="Character's background story..."
+                          class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400"></textarea>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">Speech Patterns</label>
+                <textarea id="manual-speech" rows="2" placeholder="How the character speaks..."
+                          class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400"></textarea>
+            </div>
+
+            <button onclick="addManualCharacter()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition-colors">
+                ➕ Add Character
+            </button>
+        </div>
+
+        <!-- Batch Import -->
+        <div class="bg-gray-800 rounded-lg p-6 shadow-xl">
+            <h2 class="text-2xl font-bold text-yellow-400 mb-4">Batch Import (JSON)</h2>
+            <p class="text-gray-300 mb-4">
+                Import multiple characters at once by pasting JSON data. Use this for bulk imports 
+                from external sources or backups.
+            </p>
+            
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">JSON Data</label>
+                <textarea id="batch-json" rows="8" placeholder='[
+  {
+    "name": "Character Name",
+    "hero_name": "Hero Name",
+    "quirk": "Quirk Name",
+    "personality": "Personality description",
+    "background": "Background story",
+    "speech_patterns": "How they speak"
+  }
+]' class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400 font-mono text-sm"></textarea>
+            </div>
+
+            <button onclick="importBatchJson()" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-6 rounded-lg transition-colors">
+                📥 Import Batch JSON
+            </button>
+        </div>
+    </div>
+
+    <script>
+        function showImportStatus(message) {
+            document.getElementById('import-status').classList.remove('hidden');
+            document.getElementById('import-message').textContent = message;
+            document.getElementById('import-log').innerHTML = '';
+            updateProgress(0);
+        }
+
+        function hideImportStatus() {
+            document.getElementById('import-status').classList.add('hidden');
+        }
+
+        function updateProgress(percent) {
+            document.getElementById('import-progress-bar').style.width = percent + '%';
+            document.getElementById('import-progress-text').textContent = percent + '%';
+        }
+
+        function addLog(message, type = 'info') {
+            const log = document.getElementById('import-log');
+            const colors = {
+                'info': 'text-blue-400',
+                'success': 'text-green-400',
+                'error': 'text-red-400',
+                'warning': 'text-yellow-400'
+            };
+            const timestamp = new Date().toLocaleTimeString();
+            log.innerHTML += `<div class="${colors[type]}">[${timestamp}] ${message}</div>`;
+            log.scrollTop = log.scrollHeight;
+        }
+
+        async function importFromFandom() {
+            showImportStatus('Importing from MHA Fandom Wiki...');
+            addLog('Starting import from myheroacademia.fandom.com', 'info');
+            
+            try {
+                // Call the backend API
+                const response = await fetch('/api/wiki/import/fandom', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    updateProgress(100);
+                    addLog(`Import completed! Imported ${result.characters_imported} characters`, 'success');
+                    
+                    setTimeout(() => {
+                        alert(`Import completed!\n\nImported: ${result.characters_imported} characters`);
+                        window.location.href = '/mha/characters';
+                    }, 2000);
+                } else {
+                    addLog(`Import failed: ${result.message}`, 'error');
+                }
+                
+            } catch (error) {
+                addLog(`Error: ${error.message}`, 'error');
+            }
+        }
+
+        async function importFromCustomUrl() {
+            const url = document.getElementById('custom-url').value;
+            const selector = document.getElementById('css-selector').value;
+            
+            if (!url) {
+                alert('Please enter a URL');
+                return;
+            }
+            
+            showImportStatus('Importing from custom URL...');
+            addLog(`Starting import from ${url}`, 'info');
+            
+            try {
+                addLog('Fetching page content...', 'info');
+                
+                const response = await fetch('/api/wiki/import', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        url: url,
+                        css_selector: selector || null
+                    })
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
+                }
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    updateProgress(100);
+                    addLog(`Import completed! Imported ${result.characters_imported} characters`, 'success');
+                    
+                    if (result.characters_imported === 0) {
+                        addLog('Warning: No characters were found on the page. Try a different URL or CSS selector.', 'warning');
+                    }
+                    
+                    setTimeout(() => {
+                        alert(`Import completed!\n\nImported: ${result.characters_imported} characters`);
+                        window.location.href = '/mha/characters';
+                    }, 2000);
+                } else {
+                    addLog(`Import failed: ${result.message}`, 'error');
+                }
+                
+            } catch (error) {
+                addLog(`Error: ${error.message}`, 'error');
+                alert(`Import failed: ${error.message}`);
+            }
+        }
+
+        async function addManualCharacter() {
+            const name = document.getElementById('manual-name').value;
+            const heroName = document.getElementById('manual-hero-name').value;
+            const quirk = document.getElementById('manual-quirk').value;
+            const personality = document.getElementById('manual-personality').value;
+            const background = document.getElementById('manual-background').value;
+            const speech = document.getElementById('manual-speech').value;
+            
+            if (!name) {
+                alert('Please enter a character name');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/characters/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name,
+                        hero_name: heroName,
+                        quirk,
+                        personality,
+                        background,
+                        speech_patterns: speech
+                    })
+                });
+                
+                if (response.ok) {
+                    alert('Character added successfully!');
+                    // Clear form
+                    document.getElementById('manual-name').value = '';
+                    document.getElementById('manual-hero-name').value = '';
+                    document.getElementById('manual-quirk').value = '';
+                    document.getElementById('manual-personality').value = '';
+                    document.getElementById('manual-background').value = '';
+                    document.getElementById('manual-speech').value = '';
+                } else {
+                    alert('Error adding character');
+                }
+            } catch (error) {
+                console.error('Error adding character:', error);
+                alert('Error adding character');
+            }
+        }
+
+        async function importBatchJson() {
+            const jsonText = document.getElementById('batch-json').value;
+            
+            if (!jsonText) {
+                alert('Please enter JSON data');
+                return;
+            }
+            
+            try {
+                const characters = JSON.parse(jsonText);
+                
+                if (!Array.isArray(characters)) {
+                    alert('JSON must be an array of character objects');
+                    return;
+                }
+                
+                showImportStatus('Importing batch data...');
+                addLog(`Found ${characters.length} characters to import`, 'info');
+                
+                let successCount = 0;
+                let errorCount = 0;
+                
+                for (let i = 0; i < characters.length; i++) {
+                    const char = characters[i];
+                    
+                    if (!char.name) {
+                        addLog(`Skipping character ${i + 1}: No name provided`, 'warning');
+                        errorCount++;
+                        continue;
+                    }
+                    
+                    try {
+                        const response = await fetch('/api/characters/', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(char)
+                        });
+                        
+                        if (response.ok) {
+                            successCount++;
+                            addLog(`Imported: ${char.name}`, 'success');
+                        } else {
+                            errorCount++;
+                            addLog(`Error importing: ${char.name}`, 'error');
+                        }
+                    } catch (error) {
+                        errorCount++;
+                        addLog(`Error importing: ${char.name} - ${error.message}`, 'error');
+                    }
+                    
+                    updateProgress(((i + 1) / characters.length) * 100);
+                }
+                
+                addLog(`Import completed: ${successCount} successful, ${errorCount} failed`, 'success');
+                
+                setTimeout(() => {
+                    alert(`Import completed!\n\nSuccessful: ${successCount}\nFailed: ${errorCount}`);
+                    window.location.href = '/mha/characters';
+                }, 2000);
+                
+            } catch (error) {
+                addLog(`Error parsing JSON: ${error.message}`, 'error');
+            }
+        }
+    </script>
+</body>
+</html>

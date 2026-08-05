@@ -1,0 +1,126 @@
+"""MHA RP Chatbot - Pydantic schemas"""
+from pydantic import BaseModel, Field
+from typing import Optional, List, Dict, Any
+from datetime import datetime
+
+
+# Player schemas
+class PlayerCreate(BaseModel):
+    name: str
+    hero_name: Optional[str] = None
+    quirk: Optional[str] = None
+    quirk_description: Optional[str] = None
+    quirk_positives: Optional[str] = None
+    quirk_negatives: Optional[str] = None
+    age: Optional[int] = None
+    gender: Optional[str] = None
+    national_origin: Optional[str] = None
+    appearance: Optional[str] = None
+    background: Optional[str] = None
+    is_default: Optional[bool] = False
+
+
+class PlayerResponse(PlayerCreate):
+    id: int
+    stats: Dict[str, Any] = {}
+    inventory: List[str] = []
+    relationships: Dict[str, float] = {}
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+# Session schemas
+class SessionCreate(BaseModel):
+    player_id: int
+    title: Optional[str] = "New Adventure"
+
+
+class SessionResponse(BaseModel):
+    id: int
+    player_id: int
+    title: str
+    current_location: Optional[str]
+    current_arc: Optional[str]
+    world_state: Dict[str, Any] = {}
+    active_quests: List[str] = []
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+# Message schemas
+class MessageCreate(BaseModel):
+    content: str
+    action_type: Optional[str] = "speak"  # speak, act, think, ooc
+
+
+class MessageResponse(BaseModel):
+    id: int
+    session_id: int
+    role: str
+    character_name: Optional[str]
+    content: str
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+# Chat schemas
+class ChatRequest(BaseModel):
+    message: str
+    action_type: str = "speak"  # speak, act, think, ooc
+    model: Optional[str] = None  # Optional model override
+
+
+class ChatResponse(BaseModel):
+    response: str
+    character_name: Optional[str] = None
+    role: str
+    world_state_update: Optional[Dict[str, Any]] = None
+    memory_stored: bool = False
+
+
+# Character schemas
+class CharacterCreate(BaseModel):
+    name: str
+    hero_name: Optional[str] = None
+    quirk: Optional[str] = None
+    personality: Optional[str] = None
+    background: Optional[str] = None
+    speech_patterns: Optional[str] = None
+
+
+class CharacterResponse(CharacterCreate):
+    id: int
+    current_state: Dict[str, Any] = {}
+    is_active: bool = True
+
+    class Config:
+        from_attributes = True
+
+
+# Scenario schemas
+class ScenarioCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+    introduction: Optional[str] = None
+    location: Optional[str] = None
+    initial_state: Optional[Dict[str, Any]] = {}
+    active_characters: Optional[List[str]] = []
+    character_pool: Optional[str] = "all"  # "all", "ua_students", "pro_heroes", "villains", "custom"
+    custom_character_list: Optional[str] = None
+    max_characters: Optional[int] = 10
+    is_default: Optional[bool] = False
+
+
+class ScenarioResponse(ScenarioCreate):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True

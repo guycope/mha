@@ -1,0 +1,167 @@
+"""MHA RP Chatbot - Scenarios Router"""
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, update, delete
+from typing import List
+from app.database import get_db
+from app.schemas import ScenarioCreate, ScenarioResponse
+from app.models import Scenario
+
+router = APIRouter(prefix="/api/scenarios", tags=["scenarios"])
+
+
+@router.post("/", response_model=ScenarioResponse)
+async def create_scenario(
+    scenario_data: ScenarioCreate,
+    db: AsyncSession = Depends(get_db),
+):
+    """Create a new scenario."""
+    # If this is marked as default, unset any existing default
+    if scenario_data.is_default:
+        await db.execute(
+            update(Scenario).where(Scenario.is_default == True).values(is_default=False)
+        )
+    
+    scenario = Scenario(
+        name=scenario_data.name,
+        description=scenario_data.description,
+        introduction=scenario_data.introduction,
+        location=scenario_data.location,
+        initial_state=scenario_data.initial_state,
+        active_characters=scenario_data.active_characters,
+        character_pool=scenario_data.character_pool,
+        custom_character_list=scenario_data.custom_character_list,
+        max_characters=scenario_data.max_characters,
+        is_default=scenario_data.is_default,
+    )
+    db.add(scenario)
+    await db.commit()
+    await db.refresh(scenario)
+    return scenario
+
+
+@router.get("/", response_model=List[ScenarioResponse])
+async def list_scenarios(
+    db: AsyncSession = Depends(get_db),
+):
+    """List all scenarios."""
+    result = await db.execute(select(Scenario).order_by(Scenario.created_at.desc()))
+    return result.scalars().all()
+
+
+@router.get("/default", response_model=ScenarioResponse)
+async def get_default_scenario(
+    db: AsyncSession = Depends(get_db),
+):
+    """Get the default scenario."""
+    result = await db.execute(
+        select(Scenario).where(Scenario.is_default == True)
+    )
+    scenario = result.scalar_one_or_none()
+    
+    # If no default, return the most recently created scenario
+    if not scenario:
+        result = await db.execute(
+            select(Scenario).order_by(Scenario.created_at.desc()).limit(1)
+        )
+        scenario = result.scalar_one_or_none()
+    
+    if not scenario:
+        raise HTTPException(status_code=404, detail="No scenarios found")
+    
+    return scenario
+
+
+@router.get("/{scenario_id}", response_model=ScenarioResponse)
+async def get_scenario(
+    scenario_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """Get a scenario by ID."""
+    result = await db.execute(
+        select(Scenario).where(Scenario.id == scenario_id)
+    )
+    scenario = result.scalar_one_or_none()
+    if not scenario:
+        raise HTTPException(status_code=404, detail="Scenario not found")
+    return scenario
+
+
+@router.put("/{scenario_id}", response_model=ScenarioResponse)
+async def update_scenario(
+    scenario_id: int,
+    scenario_data: ScenarioCreate,
+    db: AsyncSession = Depends(get_db),
+):
+    """Update a scenario."""
+    result = await db.execute(
+        select(Scenario).where(Scenario.id == scenario_id)
+    )
+    scenario = result.scalar_one_or_none()
+    if not scenario:
+        raise HTTPException(status_code=404, detail="Scenario not found")
+    
+    # If this is marked as default, unset any existing default
+    if scenario_data.is_default:
+        await db.execute(
+            update(Scenario).where(Scenario.is_default == True).values(is_default=False)
+        )
+    
+    # Update fields
+    scenario.name = scenario_data.name
+    scenario.description = scenario_data.description
+    scenario.introduction = scenario_data.introduction
+    scenario.location = scenario_data.location
+    scenario.initial_state = scenario_data.initial_state
+    scenario.active_characters = scenario_data.active_characters
+    scenario.character_pool = scenario_data.character_pool
+    scenario.custom_character_list = scenario_data.custom_character_list
+    scenario.max_characters = scenario_data.max_characters
+    scenario.is_default = scenario_data.is_default
+    
+    await db.commit()
+    await db.refresh(scenario)
+    return scenario
+
+
+@router.put("/{scenario_id}/set-default", response_model=ScenarioResponse)
+async def set_default_scenario(
+    scenario_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """Set a scenario as the default."""
+    # Unset all defaults
+    await db.execute(
+        update(Scenario).where(Scenario.is_default == True).values(is_default=False)
+    )
+    
+    # Set this scenario as default
+    result = await db.execute(
+        select(Scenario).where(Scenario.id == scenario_id)
+    )
+    scenario = result.scalar_one_or_none()
+    if not scenario:
+        raise HTTPException(status_code=404, detail="Scenario not found")
+    
+    scenario.is_default = True
+    await db.commit()
+    await db.refresh(scenario)
+    return scenario
+
+
+@router.delete("/{scenario_id}")
+async def delete_scenario(
+    scenario_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete a scenario."""
+    result = await db.execute(
+        select(Scenario).where(Scenario.id == scenario_id)
+    )
+    scenario = result.scalar_one_or_none()
+    if not scenario:
+        raise HTTPException(status_code=404, detail="Scenario not found")
+    
+    await db.delete(scenario)
+    await db.commit()
+    return {"message": "Scenario deleted"}

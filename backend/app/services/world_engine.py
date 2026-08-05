@@ -1,0 +1,248 @@
+"""MHA RP Chatbot - World Engine Service"""
+from typing import Dict, Any, List, Optional
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from app.models import Session, Character, WorldEvent, Scenario
+from app.services.llm_service import llm_service
+from app.services.memory_service import memory_service
+from app.services.character_database import get_character_pool
+import json
+import random
+
+
+class WorldEngine:
+    """Manages dynamic world state, consequences, and narrative progression."""
+
+    def __init__(self):
+        self.default_world_state = {
+            "time_of_day": "morning",
+            "weather": "clear",
+            "current_arc": "introduction",
+            "tension_level": 0.3,
+            "active_threats": [],
+            "public_sentiment": "neutral",
+        }
+
+    async def get_world_context(
+        self,
+        db: AsyncSession,
+        session_id: int,
+    ) -> Dict[str, Any]:
+        """Get current world state and context for the session."""
+        # Get session
+        result = await db.execute(
+            select(Session).where(Session.id == session_id)
+        )
+        session = result.scalar_one_or_none()
+
+        if not session:
+            return {"world_state": self.default_world_state}
+
+        # Get scenario if available (for character pool)
+        # For now, we'll use all characters from the database
+        # In the future, we can link sessions to scenarios
+        
+        # Get active characters from database
+        char_result = await db.execute(
+            select(Character).where(Character.is_active == True)
+        )
+        all_characters = char_result.scalars().all()
+        
+        # If we have too many characters, randomly select a subset
+        # This simulates the dynamic character selection
+        max_chars = 15  # Reasonable number for a scene
+        if len(all_characters) > max_chars:
+            # Always include the main 6 characters
+            main_chars = ["Izuku Midoriya", "Katsuki Bakugo", "Ochaco Uraraka", 
+                         "Shoto Todoroki", "All Might", "Tomura Shigaraki"]
+            selected = [c for c in all_characters if c.name in main_chars]
+            remaining = [c for c in all_characters if c.name not in main_chars]
+            # Randomly select from remaining
+            selected.extend(random.sample(remaining, min(max_chars - len(selected), len(remaining))))
+            characters = selected
+        else:
+            characters = all_characters
+
+        # Get recent events
+        event_result = await db.execute(
+            select(WorldEvent)
+            .where(WorldEvent.session_id == session_id)
+            .order_by(WorldEvent.created_at.desc())
+            .limit(5)
+        )
+        recent_events = event_result.scalars().all()
+
+        return {
+            "world_state": session.world_state or self.default_world_state,
+            "current_location": session.current_location,
+            "current_arc": session.current_arc,
+            "active_quests": session.active_quests or [],
+            "characters": [
+                {
+                    "name": c.name,
+                    "hero_name": c.hero_name,
+                    "quirk": c.quirk,
+                    "current_state": c.current_state,
+                }
+                for c in characters
+            ],
+            "recent_events": [
+                {
+                    "title": e.title,
+                    "description": e.description,
+                    "consequences": e.consequences,
+                }
+                for e in recent_events
+            ],
+        }
+
+    async def process_player_action(
+        self,
+        db: AsyncSession,
+        session_id: int,
+        player_action: str,
+        action_type: str = "speak",
+        model: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Process a player action and generate world response."""
+        # Get current context
+        context = await self.get_world_context(db, session_id)
+
+        # Get relevant memories
+        memories = await memory_service.search_memories(
+            query=player_action,
+            session_id=session_id,
+            limit=3,
+        )
+
+        # Get recent messages
+        recent_messages = await memory_service.get_recent_messages(
+            db, session_id, limit=10
+        )
+
+        # Build system prompt
+        system_prompt = self._build_narrator_prompt(context)
+
+        # Generate narration with optional model override
+        response = await llm_service.generate_narration(
+            system_prompt=system_prompt,
+            player_action=player_action,
+            context={
+                "world_state": context["world_state"],
+                "recent_messages": recent_messages,
+            },
+            memories=memories,
+            model=model,
+            action_type=action_type,
+        )
+
+        # Analyze consequences
+        consequences = await llm_service.generate_consequences(
+            player_action=player_action,
+            world_state=context["world_state"],
+            character_states=context["characters"],
+            model=model,
+            action_type=action_type,
+        )
+
+        # Check if this should be stored in memory
+        is_memorable = await llm_service.analyze_memory_worthiness(
+            player_action, context, model=model, action_type=action_type
+        )
+
+        if is_memorable:
+            await memory_service.store_memory(
+                session_id=session_id,
+                text=f"Player {action_type}: {player_action}",
+                memory_type="conversation",
+                metadata={"action_type": action_type},
+            )
+
+        # Store significant events
+        if consequences.get("new_events"):
+            for event_desc in consequences["new_events"][:2]:  # Limit to 2 events
+                await memory_service.store_world_event(
+                    db=db,
+                    session_id=session_id,
+                    event_type="consequence",
+                    title="World Event",
+                    description=event_desc,
+                    consequences=consequences,
+                    importance=0.8,
+                )
+
+        # Update session world state
+        await self._update_world_state(db, session_id, consequences)
+
+        return {
+            "response": response,
+            "world_state_update": consequences.get("world_changes"),
+            "memory_stored": is_memorable,
+        }
+
+    def _build_narrator_prompt(self, context: Dict[str, Any]) -> str:
+        """Build the system prompt for the narrator."""
+        prompt = """You are the narrator of a My Hero Academia roleplaying game. 
+Your role is to:
+- Describe the world, characters, and consequences of player actions
+- Maintain the tone and style of My Hero Academia (heroic, dramatic, sometimes comedic)
+- Track character personalities and relationships
+- Create dynamic, responsive storytelling where player choices matter
+- Balance action, character development, and world-building
+
+Current context:
+"""
+
+        if context.get("current_location"):
+            prompt += f"\nLocation: {context['current_location']}"
+        if context.get("current_arc"):
+            prompt += f"\nStory arc: {context['current_arc']}"
+
+        if context.get("characters"):
+            prompt += "\n\nActive characters:"
+            for char in context["characters"]:
+                prompt += f"\n- {char['name']}"
+                if char.get("hero_name"):
+                    prompt += f" ({char['hero_name']})"
+                if char.get("quirk"):
+                    prompt += f" - Quirk: {char['quirk']}"
+
+        if context.get("recent_events"):
+            prompt += "\n\nRecent events:"
+            for event in context["recent_events"][:3]:
+                prompt += f"\n- {event['title']}: {event['description']}"
+
+        prompt += "\n\nRespond as the narrator, describing what happens next. Be vivid and engaging."
+
+        return prompt
+
+    async def _update_world_state(
+        self,
+        db: AsyncSession,
+        session_id: int,
+        consequences: Dict[str, Any],
+    ):
+        """Update the session's world state based on consequences."""
+        result = await db.execute(
+            select(Session).where(Session.id == session_id)
+        )
+        session = result.scalar_one_or_none()
+
+        if not session:
+            return
+
+        # Merge world changes
+        if consequences.get("world_changes"):
+            current_state = session.world_state or self.default_world_state.copy()
+            current_state.update(consequences["world_changes"])
+            session.world_state = current_state
+
+        # Update character relationships
+        if consequences.get("relationship_changes"):
+            # This would update character states in the database
+            pass
+
+        await db.commit()
+
+
+world_engine = WorldEngine()

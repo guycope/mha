@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MHA Characters - My Hero Academia RP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .hero-title {
+            font-family: 'Bangers', cursive;
+            letter-spacing: 2px;
+        }
+        
+        .character-card {
+            transition: all 0.3s ease;
+        }
+        
+        .character-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="hero-title text-6xl text-yellow-400 mb-2">MHA CHARACTERS</h1>
+            <p class="text-xl text-gray-300">My Hero Academia Character Database</p>
+            <div class="mt-4 flex gap-4 justify-center">
+                <a href="/" class="inline-block px-6 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm font-semibold transition-colors">
+                    ← Back to Chat
+                </a>
+                <a href="/mha/wiki" class="inline-block px-6 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-sm font-semibold transition-colors">
+                    ➕ Add Characters
+                </a>
+            </div>
+        </header>
+
+        <!-- Filters -->
+        <div class="bg-gray-800 rounded-lg p-6 mb-6 shadow-xl">
+            <div class="flex flex-wrap gap-4 items-center">
+                <div class="flex-1 min-w-[200px]">
+                    <input type="text" id="search-input" placeholder="Search characters..." 
+                           class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                </div>
+                <div>
+                    <select id="filter-category" class="px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                        <option value="all">All Characters</option>
+                        <option value="ua_students">U.A. Students</option>
+                        <option value="pro_heroes">Pro Heroes</option>
+                        <option value="villains">Villains</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+                <div>
+                    <select id="filter-active" class="px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                        <option value="all">All Status</option>
+                        <option value="active">Active Only</option>
+                        <option value="inactive">Inactive Only</option>
+                    </select>
+                </div>
+                <button onclick="refreshCharacters()" class="px-6 py-2 bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold rounded-lg transition-colors">
+                    🔄 Refresh
+                </button>
+            </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+            <div class="bg-gray-800 rounded-lg p-4 shadow-xl">
+                <div class="text-3xl font-bold text-yellow-400" id="total-count">0</div>
+                <div class="text-sm text-gray-400">Total Characters</div>
+            </div>
+            <div class="bg-gray-800 rounded-lg p-4 shadow-xl">
+                <div class="text-3xl font-bold text-green-400" id="active-count">0</div>
+                <div class="text-sm text-gray-400">Active Characters</div>
+            </div>
+            <div class="bg-gray-800 rounded-lg p-4 shadow-xl">
+                <div class="text-3xl font-bold text-blue-400" id="students-count">0</div>
+                <div class="text-sm text-gray-400">U.A. Students</div>
+            </div>
+            <div class="bg-gray-800 rounded-lg p-4 shadow-xl">
+                <div class="text-3xl font-bold text-red-400" id="villains-count">0</div>
+                <div class="text-sm text-gray-400">Villains</div>
+            </div>
+        </div>
+
+        <!-- Character Grid -->
+        <div id="character-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Characters will be loaded here -->
+        </div>
+
+        <!-- Loading State -->
+        <div id="loading" class="text-center py-12">
+            <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-yellow-400"></div>
+            <p class="mt-4 text-gray-400">Loading characters...</p>
+        </div>
+    </div>
+
+    <!-- Character Detail Modal -->
+    <div id="character-modal" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4">
+        <div class="bg-gray-800 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div class="p-6">
+                <div class="flex justify-between items-start mb-4">
+                    <h2 id="modal-name" class="text-3xl font-bold text-yellow-400"></h2>
+                    <button onclick="closeModal()" class="text-gray-400 hover:text-white text-2xl">&times;</button>
+                </div>
+                
+                <div id="modal-hero-name" class="text-xl text-purple-400 mb-4"></div>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-400 mb-1">Quirk</label>
+                        <div id="modal-quirk" class="text-lg"></div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-400 mb-1">Personality</label>
+                        <div id="modal-personality" class="text-gray-300"></div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-400 mb-1">Background</label>
+                        <div id="modal-background" class="text-gray-300"></div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-400 mb-1">Speech Patterns</label>
+                        <div id="modal-speech" class="text-gray-300 italic"></div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-400 mb-1">Current State</label>
+                        <div id="modal-state" class="text-gray-300"></div>
+                    </div>
+                </div>
+                
+                <div class="mt-6 flex gap-2">
+                    <button onclick="toggleCharacterActive()" id="modal-toggle-btn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition-colors">
+                        Toggle Active
+                    </button>
+                    <button onclick="closeModal()" class="flex-1 bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg transition-colors">
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allCharacters = [];
+        let currentCharacterId = null;
+
+        // Character categories
+        const uaStudents = [
+            "Izuku Midoriya", "Katsuki Bakugo", "Ochaco Uraraka", "Shoto Todoroki",
+            "Tenya Iida", "Tsuyu Asui", "Eijiro Kirishima", "Momo Yaoyorozu",
+            "Denki Kaminari", "Minoru Mineta", "Mina Ashido", "Yuga Aoyama",
+            "Hanta Sero", "Mezo Shoji", "Kyoka Jiro", "Rikido Sato",
+            "Koji Koda", "Tooru Hagakure"
+        ];
+
+        const proHeroes = [
+            "All Might", "Eraserhead", "Present Mic", "Midnight", "Cementoss",
+            "Ectoplasm", "Snipe", "Thirteen", "Endeavor", "Hawks",
+            "Best Jeanist", "Edgeshot", "Crust", "Wash"
+        ];
+
+        const villains = [
+            "Tomura Shigaraki", "Kurogiri", "Dabi", "Himiko Toga",
+            "Mr. Compress", "Twice", "Spinner", "All For One"
+        ];
+
+        function getCategory(characterName) {
+            if (uaStudents.includes(characterName)) return 'ua_students';
+            if (proHeroes.includes(characterName)) return 'pro_heroes';
+            if (villains.includes(characterName)) return 'villains';
+            return 'other';
+        }
+
+        async function loadCharacters() {
+            try {
+                const response = await fetch('/api/characters/');
+                allCharacters = await response.json();
+                
+                document.getElementById('loading').classList.add('hidden');
+                
+                updateStats();
+                renderCharacters();
+            } catch (error) {
+                console.error('Error loading characters:', error);
+                document.getElementById('loading').innerHTML = '<p class="text-red-400">Error loading characters</p>';
+            }
+        }
+
+        function updateStats() {
+            document.getElementById('total-count').textContent = allCharacters.length;
+            document.getElementById('active-count').textContent = allCharacters.filter(c => c.is_active).length;
+            document.getElementById('students-count').textContent = allCharacters.filter(c => uaStudents.includes(c.name)).length;
+            document.getElementById('villains-count').textContent = allCharacters.filter(c => villains.includes(c.name)).length;
+        }
+
+        function renderCharacters() {
+            const searchTerm = document.getElementById('search-input').value.toLowerCase();
+            const categoryFilter = document.getElementById('filter-category').value;
+            const activeFilter = document.getElementById('filter-active').value;
+            
+            let filtered = allCharacters.filter(char => {
+                // Search filter
+                const matchesSearch = !searchTerm || 
+                    char.name.toLowerCase().includes(searchTerm) ||
+                    (char.hero_name && char.hero_name.toLowerCase().includes(searchTerm)) ||
+                    (char.quirk && char.quirk.toLowerCase().includes(searchTerm));
+                
+                // Category filter
+                const category = getCategory(char.name);
+                const matchesCategory = categoryFilter === 'all' || category === categoryFilter;
+                
+                // Active filter
+                const matchesActive = activeFilter === 'all' || 
+                    (activeFilter === 'active' && char.is_active) ||
+                    (activeFilter === 'inactive' && !char.is_active);
+                
+                return matchesSearch && matchesCategory && matchesActive;
+            });
+            
+            const grid = document.getElementById('character-grid');
+            
+            if (filtered.length === 0) {
+                grid.innerHTML = '<div class="col-span-full text-center py-12 text-gray-400">No characters found</div>';
+                return;
+            }
+            
+            grid.innerHTML = filtered.map(char => {
+                const category = getCategory(char.name);
+                const categoryColors = {
+                    'ua_students': 'bg-blue-600',
+                    'pro_heroes': 'bg-green-600',
+                    'villains': 'bg-red-600',
+                    'other': 'bg-gray-600'
+                };
+                
+                const categoryLabels = {
+                    'ua_students': 'U.A. Student',
+                    'pro_heroes': 'Pro Hero',
+                    'villains': 'Villain',
+                    'other': 'Other'
+                };
+                
+                return `
+                    <div class="character-card bg-gray-800 rounded-lg p-6 shadow-xl cursor-pointer ${!char.is_active ? 'opacity-50' : ''}"
+                         onclick="openCharacterModal(${char.id})">
+                        <div class="flex justify-between items-start mb-3">
+                            <div>
+                                <h3 class="text-xl font-bold text-yellow-400">${char.name}</h3>
+                                ${char.hero_name ? `<div class="text-sm text-purple-400">${char.hero_name}</div>` : ''}
+                            </div>
+                            <span class="${categoryColors[category]} text-xs px-2 py-1 rounded-full">
+                                ${categoryLabels[category]}
+                            </span>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <div class="text-sm text-gray-400 mb-1">Quirk</div>
+                            <div class="text-sm">${char.quirk || 'Unknown'}</div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <div class="text-sm text-gray-400 mb-1">Personality</div>
+                            <div class="text-sm text-gray-300 line-clamp-2">${char.personality || 'Unknown'}</div>
+                        </div>
+                        
+                        <div class="flex justify-between items-center mt-4">
+                            <span class="text-xs ${char.is_active ? 'text-green-400' : 'text-red-400'}">
+                                ${char.is_active ? '● Active' : '○ Inactive'}
+                            </span>
+                            <button class="text-xs text-blue-400 hover:text-blue-300">
+                                View Details →
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openCharacterModal(characterId) {
+            const character = allCharacters.find(c => c.id === characterId);
+            if (!character) return;
+            
+            currentCharacterId = characterId;
+            
+            document.getElementById('modal-name').textContent = character.name;
+            document.getElementById('modal-hero-name').textContent = character.hero_name ? `(${character.hero_name})` : '';
+            document.getElementById('modal-quirk').textContent = character.quirk || 'Unknown';
+            document.getElementById('modal-personality').textContent = character.personality || 'Unknown';
+            document.getElementById('modal-background').textContent = character.background || 'Unknown';
+            document.getElementById('modal-speech').textContent = character.speech_patterns || 'Unknown';
+            
+            const state = character.current_state || {};
+            document.getElementById('modal-state').innerHTML = `
+                <div class="grid grid-cols-2 gap-2">
+                    <div><span class="text-gray-400">Location:</span> ${state.location || 'Unknown'}</div>
+                    <div><span class="text-gray-400">Mood:</span> ${state.mood || 'Unknown'}</div>
+                </div>
+            `;
+            
+            const toggleBtn = document.getElementById('modal-toggle-btn');
+            toggleBtn.textContent = character.is_active ? 'Deactivate Character' : 'Activate Character';
+            toggleBtn.className = character.is_active 
+                ? 'flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition-colors'
+                : 'flex-1 bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg transition-colors';
+            
+            document.getElementById('character-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('character-modal').classList.add('hidden');
+            currentCharacterId = null;
+        }
+
+        async function toggleCharacterActive() {
+            if (!currentCharacterId) return;
+            
+            const character = allCharacters.find(c => c.id === currentCharacterId);
+            if (!character) return;
+            
+            try {
+                const response = await fetch(`/api/characters/${currentCharacterId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        ...character,
+                        is_active: !character.is_active
+                    })
+                });
+                
+                if (response.ok) {
+                    await loadCharacters();
+                    closeModal();
+                } else {
+                    alert('Error updating character');
+                }
+            } catch (error) {
+                console.error('Error updating character:', error);
+                alert('Error updating character');
+            }
+        }
+
+        function refreshCharacters() {
+            document.getElementById('loading').classList.remove('hidden');
+            document.getElementById('character-grid').innerHTML = '';
+            loadCharacters();
+        }
+
+        // Event listeners
+        document.getElementById('search-input').addEventListener('input', renderCharacters);
+        document.getElementById('filter-category').addEventListener('change', renderCharacters);
+        document.getElementById('filter-active').addEventListener('change', renderCharacters);
+
+        // Close modal on outside click
+        document.getElementById('character-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'character-modal') {
+                closeModal();
+            }
+        });
+
+        // Load characters on page load
+        loadCharacters();
+    </script>
+</body>
+</html>

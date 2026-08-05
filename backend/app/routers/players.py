@@ -1,0 +1,198 @@
+"""MHA RP Chatbot - Player Router"""
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, update
+from typing import List
+from app.database import get_db
+from app.schemas import PlayerCreate, PlayerResponse
+from app.models import Player
+
+router = APIRouter(prefix="/api/players", tags=["players"])
+
+
+@router.post("/", response_model=PlayerResponse)
+async def create_player(
+    player_data: PlayerCreate,
+    db: AsyncSession = Depends(get_db),
+):
+    """Create a new player character."""
+    # If this is marked as default, unset any existing default
+    if player_data.is_default:
+        await db.execute(
+            update(Player).where(Player.is_default == True).values(is_default=False)
+        )
+    
+    player = Player(
+        name=player_data.name,
+        hero_name=player_data.hero_name,
+        quirk=player_data.quirk,
+        quirk_description=player_data.quirk_description,
+        quirk_positives=player_data.quirk_positives,
+        quirk_negatives=player_data.quirk_negatives,
+        age=player_data.age,
+        gender=player_data.gender,
+        national_origin=player_data.national_origin,
+        appearance=player_data.appearance,
+        background=player_data.background,
+        is_default=player_data.is_default,
+        stats={
+            "strength": 5,
+            "intelligence": 5,
+            "creativity": 5,
+            "charisma": 5,
+            "endurance": 5,
+            "quirk_mastery": 3,
+        },
+        inventory=[],
+        relationships={},
+    )
+    db.add(player)
+    await db.commit()
+    await db.refresh(player)
+    return player
+
+
+@router.get("/", response_model=List[PlayerResponse])
+async def list_players(
+    db: AsyncSession = Depends(get_db),
+):
+    """List all players."""
+    result = await db.execute(select(Player).order_by(Player.created_at.desc()))
+    return result.scalars().all()
+
+
+@router.get("/default", response_model=PlayerResponse)
+async def get_default_player(
+    db: AsyncSession = Depends(get_db),
+):
+    """Get the default player character."""
+    result = await db.execute(
+        select(Player).where(Player.is_default == True)
+    )
+    player = result.scalar_one_or_none()
+    
+    # If no default, return the most recently created player
+    if not player:
+        result = await db.execute(
+            select(Player).order_by(Player.created_at.desc()).limit(1)
+        )
+        player = result.scalar_one_or_none()
+    
+    if not player:
+        raise HTTPException(status_code=404, detail="No players found")
+    
+    return player
+
+
+@router.get("/{player_id}", response_model=PlayerResponse)
+async def get_player(
+    player_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """Get a player by ID."""
+    result = await db.execute(
+        select(Player).where(Player.id == player_id)
+    )
+    player = result.scalar_one_or_none()
+    if not player:
+        raise HTTPException(status_code=404, detail="Player not found")
+    return player
+
+
+@router.put("/{player_id}", response_model=PlayerResponse)
+async def update_player(
+    player_id: int,
+    player_data: PlayerCreate,
+    db: AsyncSession = Depends(get_db),
+):
+    """Update a player character."""
+    result = await db.execute(
+        select(Player).where(Player.id == player_id)
+    )
+    player = result.scalar_one_or_none()
+    if not player:
+        raise HTTPException(status_code=404, detail="Player not found")
+    
+    # If this is marked as default, unset any existing default
+    if player_data.is_default:
+        await db.execute(
+            update(Player).where(Player.is_default == True).values(is_default=False)
+        )
+    
+    # Update fields
+    player.name = player_data.name
+    player.hero_name = player_data.hero_name
+    player.quirk = player_data.quirk
+    player.quirk_description = player_data.quirk_description
+    player.quirk_positives = player_data.quirk_positives
+    player.quirk_negatives = player_data.quirk_negatives
+    player.age = player_data.age
+    player.gender = player_data.gender
+    player.national_origin = player_data.national_origin
+    player.appearance = player_data.appearance
+    player.background = player_data.background
+    player.is_default = player_data.is_default
+    
+    await db.commit()
+    await db.refresh(player)
+    return player
+
+
+@router.put("/{player_id}/set-default", response_model=PlayerResponse)
+async def set_default_player(
+    player_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """Set a player as the default character."""
+    # Unset all defaults
+    await db.execute(
+        update(Player).where(Player.is_default == True).values(is_default=False)
+    )
+    
+    # Set this player as default
+    result = await db.execute(
+        select(Player).where(Player.id == player_id)
+    )
+    player = result.scalar_one_or_none()
+    if not player:
+        raise HTTPException(status_code=404, detail="Player not found")
+    
+    player.is_default = True
+    await db.commit()
+    await db.refresh(player)
+    return player
+
+
+@router.delete("/{player_id}")
+async def delete_player(
+    player_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete a player character."""
+    result = await db.execute(
+        select(Player).where(Player.id == player_id)
+    )
+    player = result.scalar_one_or_none()
+    if not player:
+        raise HTTPException(status_code=404, detail="Player not found")
+    
+    # Delete associated world events first
+    from app.models import WorldEvent, Session
+    from sqlalchemy import delete
+    
+    # Get all sessions for this player
+    session_result = await db.execute(
+        select(Session).where(Session.player_id == player_id)
+    )
+    sessions = session_result.scalars().all()
+    
+    # Delete world events for each session
+    for session in sessions:
+        await db.execute(
+            delete(WorldEvent).where(WorldEvent.session_id == session.id)
+        )
+    
+    # Now delete the player (this will cascade to sessions and messages)
+    await db.delete(player)
+    await db.commit()
+    return {"message": "Player deleted"}

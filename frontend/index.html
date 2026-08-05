@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Hero Academia RP Chatbot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .hero-title {
+            font-family: 'Bangers', cursive;
+            letter-spacing: 2px;
+        }
+        
+        .message-bubble {
+            animation: fadeIn 0.3s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .hero-gradient {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+        
+        .typing-indicator {
+            display: inline-block;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="hero-title text-6xl text-yellow-400 mb-2">PLUS ULTRA!</h1>
+            <p class="text-xl text-gray-300">My Hero Academia Roleplaying Adventure</p>
+            <button onclick="togglePromptEditor()" class="mt-4 px-4 py-2 bg-purple-600 hover:bg-purple-700 rounded-lg text-sm font-semibold transition-colors">
+                ⚙️ Edit Prompts
+            </button>
+        </header>
+
+        <!-- Prompt Editor (hidden by default) -->
+        <div id="prompt-editor" class="hidden bg-gray-800 rounded-lg p-6 mb-6 shadow-xl">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-bold text-yellow-400">Prompt Editor</h2>
+                <div class="flex gap-2">
+                    <button onclick="savePrompts()" class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-sm font-semibold transition-colors">
+                        💾 Save All
+                    </button>
+                    <button onclick="resetPrompts()" class="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg text-sm font-semibold transition-colors">
+                        🔄 Reset to Defaults
+                    </button>
+                    <button onclick="togglePromptEditor()" class="px-4 py-2 bg-gray-600 hover:bg-gray-700 rounded-lg text-sm font-semibold transition-colors">
+                        ✕ Close
+                    </button>
+                </div>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-2 text-yellow-400">Narrator Prompt (General)</label>
+                    <textarea id="prompt-narrator" rows="8" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400 font-mono text-sm"></textarea>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-2 text-yellow-400">Narrator Prompt (Speaking)</label>
+                    <textarea id="prompt-narrator_speak" rows="8" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400 font-mono text-sm"></textarea>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-2 text-yellow-400">Narrator Prompt (Acting/Examining)</label>
+                    <textarea id="prompt-narrator_act" rows="8" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400 font-mono text-sm"></textarea>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-2 text-yellow-400">Narrator Prompt (Thinking)</label>
+                    <textarea id="prompt-narrator_think" rows="8" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400 font-mono text-sm"></textarea>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-2 text-yellow-400">Consequences Prompt (JSON format)</label>
+                    <textarea id="prompt-consequences" rows="8" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400 font-mono text-sm"></textarea>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-2 text-yellow-400">Memory Analysis Prompt</label>
+                    <textarea id="prompt-memory_analysis" rows="6" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400 font-mono text-sm"></textarea>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-2 text-yellow-400">Character Dialogue Prompt</label>
+                    <textarea id="prompt-character_dialogue" rows="8" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400 font-mono text-sm"></textarea>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-2 text-yellow-400">Backstory</label>
+                    <textarea id="prompt-backstory" rows="6" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400 font-mono text-sm"></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- Setup Section (shown initially) -->
+        <div id="setup-section" class="bg-gray-800 rounded-lg p-6 mb-6 shadow-xl">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-bold text-yellow-400">Create Your Hero</h2>
+                <div id="character-selector-container" class="hidden flex items-center gap-2">
+                    <label class="text-sm font-medium">Load Character:</label>
+                    <select id="character-selector" class="px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400" onchange="loadCharacter()">
+                        <option value="">-- Create New --</option>
+                    </select>
+                    <button onclick="deleteCharacter()" id="delete-character-btn"
+                            class="hidden bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition-colors text-sm">
+                        🗑️ Delete
+                    </button>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label class="block text-sm font-medium mb-2">Hero Name</label>
+                    <input type="text" id="hero-name" placeholder="e.g., Shadow Strike" 
+                           class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Real Name</label>
+                    <input type="text" id="real-name" placeholder="e.g., Alex Johnson" 
+                           class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                <div>
+                    <label class="block text-sm font-medium mb-2">Age</label>
+                    <input type="number" id="age" placeholder="e.g., 15" 
+                           class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Gender</label>
+                    <input type="text" id="gender" placeholder="e.g., Female" 
+                           class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">National Origin</label>
+                    <input type="text" id="national-origin" placeholder="e.g., Japanese" 
+                           class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">Appearance</label>
+                <textarea id="appearance" rows="2" placeholder="Describe your character's physical appearance..."
+                          class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400"></textarea>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">Quirk</label>
+                <input type="text" id="quirk-name" placeholder="e.g., Shadow Manipulation" 
+                       class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">Quirk Description</label>
+                <textarea id="quirk-description" rows="2" placeholder="Describe how your quirk works..."
+                          class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400"></textarea>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label class="block text-sm font-medium mb-2 text-green-400">Quirk Positives</label>
+                    <textarea id="quirk-positives" rows="2" placeholder="Strengths and advantages of your quirk..."
+                              class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-400"></textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2 text-red-400">Quirk Negatives</label>
+                    <textarea id="quirk-negatives" rows="2" placeholder="Weaknesses and limitations of your quirk..."
+                              class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-400"></textarea>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">Background</label>
+                <textarea id="background" rows="3" placeholder="Tell us about your hero's story..."
+                          class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400"></textarea>
+            </div>
+
+            <div class="mb-6">
+                <label class="flex items-center">
+                    <input type="checkbox" id="set-default" class="mr-2">
+                    <span class="text-sm">Set as default character</span>
+                </label>
+            </div>
+
+            <div class="mb-6">
+                <label class="block text-sm font-medium mb-2 text-purple-400">Scenario</label>
+                <select id="scenario-selector" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400">
+                    <option value="">Loading scenarios...</option>
+                </select>
+                <button onclick="manageScenarios()" class="mt-2 text-sm text-purple-400 hover:text-purple-300">
+                    ⚙️ Manage Scenarios
+                </button>
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="createHero()" 
+                        class="flex-1 bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold py-3 px-6 rounded-lg transition-colors">
+                    Start Your Adventure!
+                </button>
+                <button onclick="saveCharacter()" id="save-character-btn"
+                        class="hidden bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition-colors">
+                    💾 Save Character
+                </button>
+            </div>
+        </div>
+
+        <!-- Scenario Manager (hidden by default) -->
+        <div id="scenario-manager" class="hidden bg-gray-800 rounded-lg p-6 mb-6 shadow-xl">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-bold text-purple-400">Scenario Manager</h2>
+                <button onclick="toggleScenarioManager()" class="px-4 py-2 bg-gray-600 hover:bg-gray-700 rounded-lg text-sm font-semibold transition-colors">
+                    ✕ Close
+                </button>
+            </div>
+            
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">Load Scenario:</label>
+                <select id="scenario-manager-selector" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400" onchange="loadScenario()">
+                    <option value="">-- Create New --</option>
+                </select>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">Scenario Name</label>
+                <input type="text" id="scenario-name" placeholder="e.g., U.A. Entrance Exam" 
+                       class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400">
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">Description</label>
+                <textarea id="scenario-description" rows="2" placeholder="Brief description of the scenario..."
+                          class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400"></textarea>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">Introduction</label>
+                <textarea id="scenario-introduction" rows="6" placeholder="Opening scenario text that sets the scene..."
+                          class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400"></textarea>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">Location</label>
+                <input type="text" id="scenario-location" placeholder="e.g., U.A. High - Ground Beta" 
+                       class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400">
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">Active Characters (comma-separated)</label>
+                <input type="text" id="scenario-characters" placeholder="e.g., Izuku Midoriya, Katsuki Bakugo, Ochaco Uraraka" 
+                       class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400">
+                <p class="text-xs text-gray-400 mt-1">Leave empty for dynamic character selection</p>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">Character Pool</label>
+                <select id="scenario-pool" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400" onchange="toggleCustomCharacters()">
+                    <option value="all">All MHA Characters</option>
+                    <option value="ua_students">U.A. Students Only</option>
+                    <option value="pro_heroes">Pro Heroes Only</option>
+                    <option value="villains">Villains Only</option>
+                    <option value="custom">Custom List</option>
+                </select>
+                <p class="text-xs text-gray-400 mt-1">Which pool of characters to randomly select from</p>
+            </div>
+
+            <div class="mb-4 hidden" id="custom-characters-container">
+                <label class="block text-sm font-medium mb-2">Custom Character List (comma-separated)</label>
+                <input type="text" id="scenario-custom-characters" placeholder="e.g., Eraserhead, Present Mic, Midnight" 
+                       class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400">
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">Max Characters</label>
+                <input type="number" id="scenario-max-characters" value="10" min="1" max="50"
+                       class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400">
+                <p class="text-xs text-gray-400 mt-1">Maximum number of characters to include (1-50)</p>
+            </div>
+
+            <div class="mb-6">
+                <label class="flex items-center">
+                    <input type="checkbox" id="scenario-set-default" class="mr-2">
+                    <span class="text-sm">Set as default scenario</span>
+                </label>
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="saveScenario()" id="save-scenario-btn"
+                        class="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition-colors">
+                    💾 Save Scenario
+                </button>
+                <button onclick="deleteScenario()" id="delete-scenario-btn"
+                        class="hidden bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-lg transition-colors">
+                    🗑️ Delete Scenario
+                </button>
+            </div>
+        </div>
+
+        <!-- Chat Section (hidden initially) -->
+        <div id="chat-section" class="hidden">
+            <!-- Model Selector -->
+            <div class="bg-gray-800 rounded-lg p-4 mb-4 shadow-xl">
+                <div class="flex items-center gap-4">
+                    <label for="model-select" class="text-sm font-medium text-gray-300">Model:</label>
+                    <select id="model-select" class="flex-1 px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400 text-white">
+                        <option value="">Loading models...</option>
+                    </select>
+                    <div id="model-info" class="text-sm text-gray-400"></div>
+                </div>
+            </div>
+
+            <!-- World State -->
+            <div id="world-state" class="bg-gray-800 rounded-lg p-4 mb-4 shadow-xl">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <span class="text-sm text-gray-400">Location:</span>
+                        <span id="current-location" class="text-yellow-400 font-semibold">U.A. High</span>
+                    </div>
+                    <div>
+                        <span class="text-sm text-gray-400">Arc:</span>
+                        <span id="current-arc" class="text-yellow-400 font-semibold">Introduction</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Messages -->
+            <div id="messages" class="bg-gray-800 rounded-lg p-6 mb-4 shadow-xl min-h-[500px] max-h-[600px] overflow-y-auto">
+                <!-- Messages will be inserted here -->
+            </div>
+
+            <!-- Input -->
+            <div class="bg-gray-800 rounded-lg p-4 shadow-xl">
+                <div class="flex gap-2 mb-3">
+                    <button onclick="setActionType('speak')" id="btn-speak" 
+                            class="px-4 py-2 bg-blue-600 rounded-lg font-semibold transition-colors">
+                        💬 Speak
+                    </button>
+                    <button onclick="setActionType('act')" id="btn-act" 
+                            class="px-4 py-2 bg-gray-700 rounded-lg font-semibold transition-colors">
+                        🎭 Act
+                    </button>
+                    <button onclick="setActionType('think')" id="btn-think" 
+                            class="px-4 py-2 bg-gray-700 rounded-lg font-semibold transition-colors">
+                        💭 Think
+                    </button>
+                </div>
+                
+                <div class="flex gap-2">
+                    <input type="text" id="message-input" 
+                           placeholder="What do you do?" 
+                           class="flex-1 px-4 py-3 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                           onkeypress="if(event.key === 'Enter') sendMessage()">
+                    <button onclick="sendMessage()" 
+                            class="bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold py-3 px-6 rounded-lg transition-colors">
+                        Send
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentSession = null;
+        let currentPlayer = null;
+        let currentActionType = 'speak';
+        let currentModel = null;
+        let availableModels = [];
+        let currentCharacterId = null;
+
+        // Load available models on page load
+        async function loadModels() {
+            try {
+                const response = await fetch('/api/models/');
+                availableModels = await response.json();
+                
+                const select = document.getElementById('model-select');
+                select.innerHTML = '';
+                
+                availableModels.forEach((model, index) => {
+                    const option = document.createElement('option');
+                    option.value = model.id;
+                    option.textContent = `${model.name} (${model.provider})${model.is_free ? ' - FREE' : ''}`;
+                    if (index === 0) {
+                        option.selected = true;
+                        currentModel = model.id;
+                        updateModelInfo(model);
+                    }
+                    select.appendChild(option);
+                });
+                
+                // Add change listener
+                select.addEventListener('change', (e) => {
+                    currentModel = e.target.value;
+                    const model = availableModels.find(m => m.id === currentModel);
+                    if (model) {
+                        updateModelInfo(model);
+                    }
+                });
+            } catch (error) {
+                console.error('Error loading models:', error);
+            }
+        }
+
+        // Load existing characters
+        async function loadCharacters() {
+            try {
+                const response = await fetch('/api/players/');
+                const characters = await response.json();
+                
+                if (characters.length > 0) {
+                    const selector = document.getElementById('character-selector');
+                    const container = document.getElementById('character-selector-container');
+                    container.classList.remove('hidden');
+                    
+                    selector.innerHTML = '<option value="">-- Create New --</option>';
+                    characters.forEach(char => {
+                        const option = document.createElement('option');
+                        option.value = char.id;
+                        option.textContent = `${char.hero_name || char.name}${char.is_default ? ' (Default)' : ''}`;
+                        selector.appendChild(option);
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading characters:', error);
+            }
+        }
+
+        // Load a selected character
+        async function loadCharacter() {
+            const selector = document.getElementById('character-selector');
+            const characterId = selector.value;
+            const deleteBtn = document.getElementById('delete-character-btn');
+            
+            if (!characterId) {
+                // Clear form for new character
+                clearCharacterForm();
+                currentCharacterId = null;
+                document.getElementById('save-character-btn').classList.add('hidden');
+                deleteBtn.classList.add('hidden');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/players/${characterId}`);
+                const char = await response.json();
+                
+                // Populate form
+                document.getElementById('hero-name').value = char.hero_name || '';
+                document.getElementById('real-name').value = char.name || '';
+                document.getElementById('age').value = char.age || '';
+                document.getElementById('gender').value = char.gender || '';
+                document.getElementById('national-origin').value = char.national_origin || '';
+                document.getElementById('appearance').value = char.appearance || '';
+                document.getElementById('quirk-name').value = char.quirk || '';
+                document.getElementById('quirk-description').value = char.quirk_description || '';
+                document.getElementById('quirk-positives').value = char.quirk_positives || '';
+                document.getElementById('quirk-negatives').value = char.quirk_negatives || '';
+                document.getElementById('background').value = char.background || '';
+                document.getElementById('set-default').checked = char.is_default || false;
+                
+                currentCharacterId = char.id;
+                document.getElementById('save-character-btn').classList.remove('hidden');
+                deleteBtn.classList.remove('hidden');
+            } catch (error) {
+                console.error('Error loading character:', error);
+            }
+        }
+
+        function clearCharacterForm() {
+            document.getElementById('hero-name').value = '';
+            document.getElementById('real-name').value = '';
+            document.getElementById('age').value = '';
+            document.getElementById('gender').value = '';
+            document.getElementById('national-origin').value = '';
+            document.getElementById('appearance').value = '';
+            document.getElementById('quirk-name').value = '';
+            document.getElementById('quirk-description').value = '';
+            document.getElementById('quirk-positives').value = '';
+            document.getElementById('quirk-negatives').value = '';
+            document.getElementById('background').value = '';
+            document.getElementById('set-default').checked = false;
+        }
+
+        function updateModelInfo(model) {
+            const info = document.getElementById('model-info');
+            info.textContent = model.description;
+        }
+
+        // Load models and characters when page loads
+        loadModels();
+        loadCharacters();
+        loadScenarios();
+
+        // Scenario management functions
+        async function loadScenarios() {
+            try {
+                const response = await fetch('/api/scenarios/');
+                const scenarios = await response.json();
+                
+                // Populate scenario selector in setup
+                const selector = document.getElementById('scenario-selector');
+                selector.innerHTML = '<option value="">-- Select Scenario --</option>';
+                scenarios.forEach(scenario => {
+                    const option = document.createElement('option');
+                    option.value = scenario.id;
+                    option.textContent = `${scenario.name}${scenario.is_default ? ' (Default)' : ''}`;
+                    if (scenario.is_default) {
+                        option.selected = true;
+                    }
+                    selector.appendChild(option);
+                });
+                
+                // Populate scenario manager selector
+                const managerSelector = document.getElementById('scenario-manager-selector');
+                if (managerSelector) {
+                    managerSelector.innerHTML = '<option value="">-- Create New --</option>';
+                    scenarios.forEach(scenario => {
+                        const option = document.createElement('option');
+                        option.value = scenario.id;
+                        option.textContent = `${scenario.name}${scenario.is_default ? ' (Default)' : ''}`;
+                        managerSelector.appendChild(option);
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading scenarios:', error);
+            }
+        }
+
+        function manageScenarios() {
+            const manager = document.getElementById('scenario-manager');
+            manager.classList.toggle('hidden');
+            if (!manager.classList.contains('hidden')) {
+                loadScenarios();
+            }
+        }
+
+        function toggleScenarioManager() {
+            document.getElementById('scenario-manager').classList.add('hidden');
+        }
+
+        function toggleCustomCharacters() {
+            const pool = document.getElementById('scenario-pool').value;
+            const container = document.getElementById('custom-characters-container');
+            if (pool === 'custom') {
+                container.classList.remove('hidden');
+            } else {
+                container.classList.add('hidden');
+            }
+        }
+
+        let currentScenarioId = null;
+
+        async function loadScenario() {
+            const selector = document.getElementById('scenario-manager-selector');
+            const scenarioId = selector.value;
+            const deleteBtn = document.getElementById('delete-scenario-btn');
+            
+            if (!scenarioId) {
+                clearScenarioForm();
+                currentScenarioId = null;
+                deleteBtn.classList.add('hidden');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/scenarios/${scenarioId}`);
+                const scenario = await response.json();
+                
+                document.getElementById('scenario-name').value = scenario.name || '';
+                document.getElementById('scenario-description').value = scenario.description || '';
+                document.getElementById('scenario-introduction').value = scenario.introduction || '';
+                document.getElementById('scenario-location').value = scenario.location || '';
+                document.getElementById('scenario-characters').value = (scenario.active_characters || []).join(', ');
+                document.getElementById('scenario-pool').value = scenario.character_pool || 'all';
+                document.getElementById('scenario-custom-characters').value = scenario.custom_character_list || '';
+                document.getElementById('scenario-max-characters').value = scenario.max_characters || 10;
+                document.getElementById('scenario-set-default').checked = scenario.is_default || false;
+                
+                toggleCustomCharacters();
+                
+                currentScenarioId = scenario.id;
+                deleteBtn.classList.remove('hidden');
+            } catch (error) {
+                console.error('Error loading scenario:', error);
+            }
+        }
+
+        function clearScenarioForm() {
+            document.getElementById('scenario-name').value = '';
+            document.getElementById('scenario-description').value = '';
+            document.getElementById('scenario-introduction').value = '';
+            document.getElementById('scenario-location').value = '';
+            document.getElementById('scenario-characters').value = '';
+            document.getElementById('scenario-pool').value = 'all';
+            document.getElementById('scenario-custom-characters').value = '';
+            document.getElementById('scenario-max-characters').value = 10;
+            document.getElementById('scenario-set-default').checked = false;
+            toggleCustomCharacters();
+        }
+
+        async function saveScenario() {
+            const name = document.getElementById('scenario-name').value;
+            const description = document.getElementById('scenario-description').value;
+            const introduction = document.getElementById('scenario-introduction').value;
+            const location = document.getElementById('scenario-location').value;
+            const characters = document.getElementById('scenario-characters').value
+                .split(',')
+                .map(c => c.trim())
+                .filter(c => c);
+            const characterPool = document.getElementById('scenario-pool').value;
+            const customCharacters = document.getElementById('scenario-custom-characters').value;
+            const maxCharacters = parseInt(document.getElementById('scenario-max-characters').value) || 10;
+            const isDefault = document.getElementById('scenario-set-default').checked;
+
+            if (!name) {
+                alert('Please enter a scenario name!');
+                return;
+            }
+
+            const scenarioData = {
+                name,
+                description,
+                introduction,
+                location,
+                active_characters: characters,
+                character_pool: characterPool,
+                custom_character_list: customCharacters,
+                max_characters: maxCharacters,
+                is_default: isDefault,
+                initial_state: {}
+            };
+
+            try {
+                let response;
+                if (currentScenarioId) {
+                    response = await fetch(`/api/scenarios/${currentScenarioId}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(scenarioData)
+                    });
+                } else {
+                    response = await fetch('/api/scenarios/', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(scenarioData)
+                    });
+                }
+
+                if (response.ok) {
+                    alert('✅ Scenario saved successfully!');
+                    await loadScenarios();
+                    clearScenarioForm();
+                    currentScenarioId = null;
+                    document.getElementById('delete-scenario-btn').classList.add('hidden');
+                    document.getElementById('scenario-manager-selector').value = '';
+                } else {
+                    alert('❌ Error saving scenario.');
+                }
+            } catch (error) {
+                console.error('Error saving scenario:', error);
+                alert('Error saving scenario. Please try again.');
+            }
+        }
+
+        async function deleteScenario() {
+            if (!currentScenarioId) {
+                alert('No scenario loaded to delete!');
+                return;
+            }
+
+            if (!confirm('Are you sure you want to delete this scenario? This action cannot be undone.')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/scenarios/${currentScenarioId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    alert('✅ Scenario deleted successfully!');
+                    currentScenarioId = null;
+                    clearScenarioForm();
+                    document.getElementById('delete-scenario-btn').classList.add('hidden');
+                    await loadScenarios();
+                    document.getElementById('scenario-manager-selector').value = '';
+                } else {
+                    alert('❌ Error deleting scenario.');
+                }
+            } catch (error) {
+                console.error('Error deleting scenario:', error);
+                alert('Error deleting scenario. Please try again.');
+            }
+        }
+
+        // Prompt editor functions
+        async function loadPrompts() {
+            try {
+                const response = await fetch('/api/prompts/');
+                const data = await response.json();
+                
+                // Populate textareas
+                Object.keys(data.prompts).forEach(key => {
+                    const textarea = document.getElementById(`prompt-${key}`);
+                    if (textarea) {
+                        textarea.value = data.prompts[key];
+                    }
+                });
+            } catch (error) {
+                console.error('Error loading prompts:', error);
+            }
+        }
+
+        function togglePromptEditor() {
+            const editor = document.getElementById('prompt-editor');
+            editor.classList.toggle('hidden');
+            
+            // Load prompts when opening
+            if (!editor.classList.contains('hidden')) {
+                loadPrompts();
+            }
+        }
+
+        async function savePrompts() {
+            try {
+                const prompts = {};
+                const textareaIds = ['narrator', 'narrator_speak', 'narrator_act', 'narrator_think', 'consequences', 'memory_analysis', 'character_dialogue', 'backstory'];
+                
+                for (const id of textareaIds) {
+                    const textarea = document.getElementById(`prompt-${id}`);
+                    if (textarea) {
+                        prompts[id] = textarea.value;
+                        
+                        // Save each prompt
+                        await fetch(`/api/prompts/${id}`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                name: id,
+                                content: textarea.value
+                            })
+                        });
+                    }
+                }
+                
+                alert('✅ Prompts saved successfully!');
+            } catch (error) {
+                console.error('Error saving prompts:', error);
+                alert('❌ Error saving prompts. Please try again.');
+            }
+        }
+
+        async function resetPrompts() {
+            if (!confirm('Are you sure you want to reset all prompts to defaults? This cannot be undone.')) {
+                return;
+            }
+            
+            try {
+                await fetch('/api/prompts/reset', { method: 'POST' });
+                await loadPrompts();
+                alert('✅ Prompts reset to defaults!');
+            } catch (error) {
+                console.error('Error resetting prompts:', error);
+                alert('❌ Error resetting prompts. Please try again.');
+            }
+        }
+
+        async function createHero() {
+            const heroName = document.getElementById('hero-name').value;
+            const realName = document.getElementById('real-name').value;
+            const age = document.getElementById('age').value;
+            const gender = document.getElementById('gender').value;
+            const nationalOrigin = document.getElementById('national-origin').value;
+            const appearance = document.getElementById('appearance').value;
+            const quirkName = document.getElementById('quirk-name').value;
+            const quirkDescription = document.getElementById('quirk-description').value;
+            const quirkPositives = document.getElementById('quirk-positives').value;
+            const quirkNegatives = document.getElementById('quirk-negatives').value;
+            const background = document.getElementById('background').value;
+            const isDefault = document.getElementById('set-default').checked;
+            const scenarioId = document.getElementById('scenario-selector').value;
+
+            if (!heroName || !realName) {
+                alert('Please enter at least a hero name and real name!');
+                return;
+            }
+
+            try {
+                // Create player
+                const playerResponse = await fetch('/api/players/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: realName,
+                        hero_name: heroName,
+                        quirk: quirkName,
+                        quirk_description: quirkDescription,
+                        quirk_positives: quirkPositives,
+                        quirk_negatives: quirkNegatives,
+                        age: age ? parseInt(age) : null,
+                        gender: gender,
+                        national_origin: nationalOrigin,
+                        appearance: appearance,
+                        background: background,
+                        is_default: isDefault
+                    })
+                });
+                currentPlayer = await playerResponse.json();
+                currentCharacterId = currentPlayer.id;
+
+                // Create session with scenario
+                const sessionUrl = scenarioId 
+                    ? `/api/chat/session?scenario_id=${scenarioId}`
+                    : '/api/chat/session';
+                
+                const sessionResponse = await fetch(sessionUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        player_id: currentPlayer.id,
+                        title: `${heroName}'s Adventure`
+                    })
+                });
+                currentSession = await sessionResponse.json();
+
+                // Get scenario introduction if available
+                let introMessage = `Welcome to U.A. High, ${heroName}! You've just been accepted into the hero course. The journey to becoming the greatest hero begins now...`;
+                
+                if (scenarioId) {
+                    try {
+                        const scenarioResponse = await fetch(`/api/scenarios/${scenarioId}`);
+                        const scenario = await scenarioResponse.json();
+                        if (scenario.introduction) {
+                            introMessage = scenario.introduction;
+                        }
+                    } catch (e) {
+                        console.error('Error loading scenario introduction:', e);
+                    }
+                }
+
+                // Switch to chat view
+                document.getElementById('setup-section').classList.add('hidden');
+                document.getElementById('chat-section').classList.remove('hidden');
+
+                // Add welcome message
+                addMessage('narrator', introMessage);
+
+            } catch (error) {
+                console.error('Error creating hero:', error);
+                alert('Error creating hero. Please try again.');
+            }
+        }
+
+        async function saveCharacter() {
+            if (!currentCharacterId) {
+                alert('No character loaded to save!');
+                return;
+            }
+
+            const heroName = document.getElementById('hero-name').value;
+            const realName = document.getElementById('real-name').value;
+            const age = document.getElementById('age').value;
+            const gender = document.getElementById('gender').value;
+            const nationalOrigin = document.getElementById('national-origin').value;
+            const appearance = document.getElementById('appearance').value;
+            const quirkName = document.getElementById('quirk-name').value;
+            const quirkDescription = document.getElementById('quirk-description').value;
+            const quirkPositives = document.getElementById('quirk-positives').value;
+            const quirkNegatives = document.getElementById('quirk-negatives').value;
+            const background = document.getElementById('background').value;
+            const isDefault = document.getElementById('set-default').checked;
+
+            try {
+                // Update player
+                const response = await fetch(`/api/players/${currentCharacterId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: realName,
+                        hero_name: heroName,
+                        quirk: quirkName,
+                        quirk_description: quirkDescription,
+                        quirk_positives: quirkPositives,
+                        quirk_negatives: quirkNegatives,
+                        age: age ? parseInt(age) : null,
+                        gender: gender,
+                        national_origin: nationalOrigin,
+                        appearance: appearance,
+                        background: background,
+                        is_default: isDefault
+                    })
+                });
+
+                if (response.ok) {
+                    alert('✅ Character saved successfully!');
+                    await loadCharacters(); // Refresh character list
+                } else {
+                    alert('❌ Error saving character.');
+                }
+            } catch (error) {
+                console.error('Error saving character:', error);
+                alert('Error saving character. Please try again.');
+            }
+        }
+
+        async function deleteCharacter() {
+            if (!currentCharacterId) {
+                alert('No character loaded to delete!');
+                return;
+            }
+
+            if (!confirm('Are you sure you want to delete this character? This action cannot be undone.')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/players/${currentCharacterId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    alert('✅ Character deleted successfully!');
+                    currentCharacterId = null;
+                    clearCharacterForm();
+                    document.getElementById('save-character-btn').classList.add('hidden');
+                    document.getElementById('delete-character-btn').classList.add('hidden');
+                    await loadCharacters(); // Refresh character list
+                    document.getElementById('character-selector').value = '';
+                } else {
+                    alert('❌ Error deleting character.');
+                }
+            } catch (error) {
+                console.error('Error deleting character:', error);
+                alert('Error deleting character. Please try again.');
+            }
+        }
+
+        function setActionType(type) {
+            currentActionType = type;
+            
+            // Update button styles
+            ['speak', 'act', 'think'].forEach(t => {
+                const btn = document.getElementById(`btn-${t}`);
+                if (t === type) {
+                    btn.classList.remove('bg-gray-700');
+                    btn.classList.add('bg-blue-600');
+                } else {
+                    btn.classList.remove('bg-blue-600');
+                    btn.classList.add('bg-gray-700');
+                }
+            });
+
+            // Update placeholder
+            const input = document.getElementById('message-input');
+            const placeholders = {
+                'speak': 'What do you say?',
+                'act': 'What do you do?',
+                'think': 'What are you thinking?'
+            };
+            input.placeholder = placeholders[type];
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('message-input');
+            const message = input.value.trim();
+            
+            if (!message || !currentSession) return;
+
+            // Add player message
+            const prefixes = {
+                'speak': '',
+                'act': '*',
+                'think': '('
+            };
+            const suffixes = {
+                'speak': '',
+                'act': '*',
+                'think': ')'
+            };
+            
+            addMessage('player', `${prefixes[currentActionType]}${message}${suffixes[currentActionType]}`);
+            input.value = '';
+
+            // Create narrator message placeholder
+            const narratorDiv = addMessage('narrator', '');
+            const contentDiv = narratorDiv.querySelector('.message-content');
+            contentDiv.innerHTML = '<span class="typing-indicator">Thinking...</span>';
+
+            try {
+                // Use streaming endpoint
+                const response = await fetch(`/api/chat/session/${currentSession.id}/message/stream`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        message: message,
+                        action_type: currentActionType,
+                        model: currentModel
+                    })
+                });
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let fullResponse = '';
+
+                // Clear the typing indicator
+                contentDiv.innerHTML = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    const chunk = decoder.decode(value);
+                    const lines = chunk.split('\n').filter(line => line.trim());
+
+                    for (const line of lines) {
+                        try {
+                            const data = JSON.parse(line);
+                            
+                            if (data.type === 'chunk') {
+                                fullResponse += data.content;
+                                contentDiv.innerHTML = formatMessage(fullResponse);
+                            } else if (data.type === 'done') {
+                                // Update world state if needed
+                                if (data.world_state_update) {
+                                    updateWorldState(data.world_state_update);
+                                }
+                            } else if (data.type === 'error') {
+                                contentDiv.innerHTML = `<span class="text-red-400">Error: ${data.error}</span>`;
+                            }
+                        } catch (e) {
+                            console.error('Error parsing stream chunk:', e);
+                        }
+                    }
+                }
+
+            } catch (error) {
+                console.error('Error sending message:', error);
+                contentDiv.innerHTML = '<span class="text-red-400">Error: Could not get response. Please try again.</span>';
+            }
+        }
+
+        function formatMessage(text) {
+            // Simple markdown-like formatting
+            return text
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                .replace(/\n/g, '<br>');
+        }
+
+        function addMessage(role, content) {
+            const messagesDiv = document.getElementById('messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message-bubble mb-4';
+
+            const colors = {
+                'player': 'bg-blue-600',
+                'narrator': 'bg-gray-700',
+                'character': 'bg-purple-600',
+                'system': 'bg-red-600'
+            };
+
+            const labels = {
+                'player': 'You',
+                'narrator': '📖 Narrator',
+                'character': '🎭 Character',
+                'system': '⚠️ System'
+            };
+
+            messageDiv.innerHTML = `
+                <div class="${colors[role]} rounded-lg p-4">
+                    <div class="font-semibold text-sm mb-1">${labels[role]}</div>
+                    <div class="whitespace-pre-wrap message-content">${content}</div>
+                </div>
+            `;
+
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            
+            return messageDiv;
+        }
+
+        function updateWorldState(updates) {
+            // Update world state display
+            if (updates.location) {
+                document.getElementById('current-location').textContent = updates.location;
+            }
+            if (updates.arc) {
+                document.getElementById('current-arc').textContent = updates.arc;
+            }
+        }
+    </script>
+</body>
+</html>
