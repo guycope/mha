@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile - RP Chatbot Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .hero-title { font-family: 'Bangers', cursive; letter-spacing: 2px; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <div class="flex justify-between items-center mb-4">
+                <a href="/" class="text-gray-400 hover:text-white transition-colors text-sm">&larr; Back to Hub</a>
+                <div id="user-dropdown"></div>
+            </div>
+            <h1 class="hero-title text-5xl text-yellow-400 mb-2">MY PROFILE</h1>
+        </header>
+
+        <!-- Profile Card -->
+        <div class="bg-gray-800 rounded-lg p-6 shadow-xl fade-in">
+            <div class="flex items-center gap-6 mb-6">
+                <div class="w-20 h-20 bg-yellow-500 rounded-full flex items-center justify-center text-4xl font-bold text-gray-900" id="avatar">?</div>
+                <div>
+                    <h2 class="text-2xl font-bold" id="profile-username">Loading...</h2>
+                    <p class="text-gray-400" id="profile-email"></p>
+                    <span class="inline-block mt-1 px-3 py-1 rounded-full text-xs font-semibold" id="profile-tier"></span>
+                </div>
+            </div>
+
+            <div class="border-t border-gray-700 pt-4">
+                <h3 class="text-lg font-semibold mb-3">Account Details</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">Username</label>
+                        <input type="text" id="edit-username" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">Email</label>
+                        <input type="email" id="edit-email" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <label class="block text-sm text-gray-400 mb-1">New Password (leave blank to keep current)</label>
+                    <input type="password" id="edit-password" placeholder="••••••••" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                </div>
+                <div class="mt-4 flex gap-2">
+                    <button onclick="saveProfile()" class="px-6 py-2 bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold rounded-lg transition-colors">Save Changes</button>
+                    <div id="profile-message" class="self-center text-sm"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Usage Stats -->
+        <div class="bg-gray-800 rounded-lg p-6 shadow-xl mt-6 fade-in">
+            <h3 class="text-lg font-semibold mb-3">Usage & Limits</h3>
+            <div id="usage-stats" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="text-center">
+                    <div class="text-2xl font-bold text-yellow-400" id="stat-chatbots">-</div>
+                    <div class="text-xs text-gray-400">Chatbots</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-2xl font-bold text-yellow-400" id="stat-characters">-</div>
+                    <div class="text-xs text-gray-400">Characters</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-2xl font-bold text-yellow-400" id="stat-scenarios">-</div>
+                    <div class="text-xs text-gray-400">Scenarios</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-2xl font-bold text-yellow-400" id="stat-sessions">-</div>
+                    <div class="text-xs text-gray-400">Sessions</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/auth.js"></script>
+    <script>
+        if (!requireAuth()) { /* redirect handled */ }
+
+        const user = getCurrentUser();
+        if (user) {
+            renderUserDropdown('user-dropdown');
+            document.getElementById('profile-username').textContent = user.username;
+            document.getElementById('profile-email').textContent = user.email;
+            document.getElementById('avatar').textContent = user.username.charAt(0).toUpperCase();
+            
+            const tierLabels = {
+                'free_basic': 'Free Basic',
+                'free_premium': 'Free Premium',
+                'paid_tier1': 'Paid Tier 1',
+                'paid_tier2': 'Paid Tier 2',
+                'paid_tier3': 'Paid Tier 3'
+            };
+            const tierColors = {
+                'free_basic': 'bg-gray-600',
+                'free_premium': 'bg-blue-600',
+                'paid_tier1': 'bg-green-600',
+                'paid_tier2': 'bg-purple-600',
+                'paid_tier3': 'bg-yellow-600'
+            };
+            const tierEl = document.getElementById('profile-tier');
+            tierEl.textContent = tierLabels[user.tier] || user.tier;
+            tierEl.className = 'inline-block mt-1 px-3 py-1 rounded-full text-xs font-semibold text-white ' + (tierColors[user.tier] || 'bg-gray-600');
+
+            document.getElementById('edit-username').value = user.username;
+            document.getElementById('edit-email').value = user.email;
+        }
+
+        async function saveProfile() {
+            const username = document.getElementById('edit-username').value.trim();
+            const email = document.getElementById('edit-email').value.trim();
+            const password = document.getElementById('edit-password').value;
+            const msgEl = document.getElementById('profile-message');
+
+            if (!username || !email) {
+                msgEl.textContent = 'Username and email are required';
+                msgEl.className = 'self-center text-sm text-red-400';
+                return;
+            }
+
+            try {
+                const body = { username, email };
+                if (password) body.password = password;
+
+                const response = await authFetch('/api/auth/me', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+
+                if (response && response.ok) {
+                    const updated = await response.json();
+                    localStorage.setItem('user', JSON.stringify(updated));
+                    msgEl.textContent = 'Profile updated!';
+                    msgEl.className = 'self-center text-sm text-green-400';
+                    renderUserDropdown('user-dropdown');
+                } else {
+                    msgEl.textContent = 'Error updating profile';
+                    msgEl.className = 'self-center text-sm text-red-400';
+                }
+            } catch (error) {
+                msgEl.textContent = 'Connection error';
+                msgEl.className = 'self-center text-sm text-red-400';
+            }
+        }
+    </script>
+</body>
+</html>

@@ -4,9 +4,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import List
 from app.database import get_db
-from app.models import Chatbot, Prompt
+from app.models import Chatbot, Prompt, User
 from app.schemas import ChatbotCreate, ChatbotResponse, PromptCreate, PromptResponse
 from app.services.seed_data import MHA_PROMPTS
+from app.auth import get_current_user, check_tier_limit
 
 router = APIRouter(prefix="/api/chatbots", tags=["chatbots"])
 
@@ -33,8 +34,15 @@ async def get_chatbot(chatbot_id: int, db: AsyncSession = Depends(get_db)):
 
 
 @router.post("/", response_model=ChatbotResponse)
-async def create_chatbot(chatbot: ChatbotCreate, db: AsyncSession = Depends(get_db)):
+async def create_chatbot(
+    chatbot: ChatbotCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """Create a new chatbot."""
+    # Check tier limit
+    await check_tier_limit(db, current_user, "chatbot")
+    
     new_chatbot = Chatbot(
         name=chatbot.name,
         description=chatbot.description,

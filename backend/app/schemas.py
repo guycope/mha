@@ -1,7 +1,48 @@
 """MHA RP Chatbot - Pydantic schemas"""
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, EmailStr
 from typing import Optional, List, Dict, Any
 from datetime import datetime
+
+
+# User schemas
+class UserCreate(BaseModel):
+    email: str
+    username: str
+    password: str
+
+
+class UserLogin(BaseModel):
+    email: str
+    password: str
+
+
+class UserResponse(BaseModel):
+    id: int
+    email: str
+    username: str
+    role: str = "user"
+    tier: str = "free_basic"
+    is_active: bool = True
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class UserUpdate(BaseModel):
+    email: Optional[str] = None
+    username: Optional[str] = None
+    password: Optional[str] = None
+    role: Optional[str] = None
+    tier: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserResponse
 
 
 # Global Settings schemas
@@ -63,6 +104,7 @@ class PromptResponse(BaseModel):
 
 # Player schemas
 class PlayerCreate(BaseModel):
+    user_id: int
     chatbot_id: int
     name: str
     hero_name: Optional[str] = None
@@ -91,15 +133,19 @@ class PlayerResponse(PlayerCreate):
 
 # Session schemas
 class SessionCreate(BaseModel):
+    user_id: int
     chatbot_id: int
     player_id: int
+    scenario_id: Optional[int] = None
     title: Optional[str] = "New Adventure"
 
 
 class SessionResponse(BaseModel):
     id: int
+    user_id: int
     chatbot_id: int
     player_id: int
+    scenario_id: Optional[int] = None
     title: str
     current_location: Optional[str]
     current_arc: Optional[str]
@@ -169,6 +215,7 @@ class CharacterResponse(CharacterCreate):
 
 # Scenario schemas
 class ScenarioCreate(BaseModel):
+    user_id: int
     chatbot_id: int
     name: str
     description: Optional[str] = None

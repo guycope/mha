@@ -1,8 +1,9 @@
 """MHA RP Chatbot - Seed Data"""
 from sqlalchemy import select
 from app.database import async_session
-from app.models import Character, Chatbot, Prompt, GlobalSettings
+from app.models import Character, Chatbot, Prompt, GlobalSettings, User
 from app.services.character_database import import_mha_characters
+from app.auth import get_password_hash
 
 
 # Global defaults (apply to ALL chatbots)
@@ -196,6 +197,24 @@ If no characters observed anything noteworthy, return empty lists."""
 async def seed_initial_data():
     """Seed the database with initial data if empty."""
     async with async_session() as session:
+        # Create default admin user if no users exist
+        result = await session.execute(select(User).limit(1))
+        if not result.scalar_one_or_none():
+            admin_user = User(
+                email="admin@example.com",
+                username="admin",
+                password_hash=get_password_hash("admin123"),
+                role="admin",
+                tier="paid_tier3",
+            )
+            session.add(admin_user)
+            await session.commit()
+            await session.refresh(admin_user)
+
+        # Get the admin user for seeding
+        result = await session.execute(select(User).where(User.username == "admin"))
+        admin_user = result.scalar_one_or_none()
+
         # Create global settings if they don't exist
         result = await session.execute(select(GlobalSettings).limit(1))
         settings = result.scalar_one_or_none()

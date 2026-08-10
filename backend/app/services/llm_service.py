@@ -146,34 +146,22 @@ class LLMService:
         memories: List[Dict] = None,
         model: Optional[str] = None,
         action_type: str = "speak",
+        chatbot_prompts: Optional[Dict[str, str]] = None,
     ) -> str:
         """Generate narrator response to player action."""
-        # Load custom prompts
-        prompts = load_prompts()
+        # Use chatbot-specific prompts if provided, otherwise fall back to defaults
+        prompts = chatbot_prompts or load_prompts()
         
-        # Select prompt based on action type
+        # Get action-type specific instruction (short supplement to the main system prompt)
         prompt_key = f"narrator_{action_type}"
-        narrator_prompt_template = prompts.get(prompt_key, prompts.get("narrator", system_prompt))
+        action_instruction = prompts.get(prompt_key, "")
         
-        # Format the prompt with context
-        context_str = ""
-        if context.get("current_location"):
-            context_str += f"\nLocation: {context['current_location']}"
-        if context.get("current_arc"):
-            context_str += f"\nStory arc: {context['current_arc']}"
+        # Build the full system message: system_prompt (rich context) + action instruction
+        full_system = system_prompt
+        if action_instruction and action_instruction != system_prompt:
+            full_system += f"\n\n--- Action-Specific Instructions ({action_type}) ---\n{action_instruction}"
         
-        if context.get("characters"):
-            context_str += "\n\nActive characters:"
-            for char in context["characters"]:
-                context_str += f"\n- {char['name']}"
-                if char.get("hero_name"):
-                    context_str += f" ({char['hero_name']})"
-                if char.get("quirk"):
-                    context_str += f" - Quirk: {char['quirk']}"
-        
-        formatted_prompt = narrator_prompt_template.format(context=context_str)
-        
-        messages = [{"role": "system", "content": formatted_prompt}]
+        messages = [{"role": "system", "content": full_system}]
 
         # Add relevant memories
         if memories:
@@ -181,13 +169,6 @@ class LLMService:
             messages.append({
                 "role": "system",
                 "content": f"Relevant memories from the past:\n{memory_text}"
-            })
-
-        # Add world context
-        if context.get("world_state"):
-            messages.append({
-                "role": "system",
-                "content": f"Current world state: {json.dumps(context['world_state'])}"
             })
 
         # Add recent conversation
@@ -202,6 +183,7 @@ class LLMService:
         action_prefix = {
             "speak": "The player says:",
             "act": "The player does:",
+            "examine": "The player examines/observes:",
             "think": "The player thinks (internally, others don't hear this):"
         }.get(action_type, "The player:")
         
@@ -220,34 +202,22 @@ class LLMService:
         memories: List[Dict] = None,
         model: Optional[str] = None,
         action_type: str = "speak",
+        chatbot_prompts: Optional[Dict[str, str]] = None,
     ):
         """Generate streaming narrator response to player action."""
-        # Load custom prompts
-        prompts = load_prompts()
+        # Use chatbot-specific prompts if provided, otherwise fall back to defaults
+        prompts = chatbot_prompts or load_prompts()
         
-        # Select prompt based on action type
+        # Get action-type specific instruction
         prompt_key = f"narrator_{action_type}"
-        narrator_prompt_template = prompts.get(prompt_key, prompts.get("narrator", system_prompt))
+        action_instruction = prompts.get(prompt_key, "")
         
-        # Format the prompt with context
-        context_str = ""
-        if context.get("current_location"):
-            context_str += f"\nLocation: {context['current_location']}"
-        if context.get("current_arc"):
-            context_str += f"\nStory arc: {context['current_arc']}"
+        # Build the full system message
+        full_system = system_prompt
+        if action_instruction and action_instruction != system_prompt:
+            full_system += f"\n\n--- Action-Specific Instructions ({action_type}) ---\n{action_instruction}"
         
-        if context.get("characters"):
-            context_str += "\n\nActive characters:"
-            for char in context["characters"]:
-                context_str += f"\n- {char['name']}"
-                if char.get("hero_name"):
-                    context_str += f" ({char['hero_name']})"
-                if char.get("quirk"):
-                    context_str += f" - Quirk: {char['quirk']}"
-        
-        formatted_prompt = narrator_prompt_template.format(context=context_str)
-        
-        messages = [{"role": "system", "content": formatted_prompt}]
+        messages = [{"role": "system", "content": full_system}]
 
         # Add relevant memories
         if memories:
@@ -255,13 +225,6 @@ class LLMService:
             messages.append({
                 "role": "system",
                 "content": f"Relevant memories from the past:\n{memory_text}"
-            })
-
-        # Add world context
-        if context.get("world_state"):
-            messages.append({
-                "role": "system",
-                "content": f"Current world state: {json.dumps(context['world_state'])}"
             })
 
         # Add recent conversation
@@ -276,6 +239,7 @@ class LLMService:
         action_prefix = {
             "speak": "The player says:",
             "act": "The player does:",
+            "examine": "The player examines/observes:",
             "think": "The player thinks (internally, others don't hear this):"
         }.get(action_type, "The player:")
         

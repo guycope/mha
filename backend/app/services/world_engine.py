@@ -39,10 +39,23 @@ class WorldEngine:
         if not session:
             return {"world_state": self.default_world_state}
 
-        # Get scenario if available (for character pool)
-        # For now, we'll use all characters from the database
-        # In the future, we can link sessions to scenarios
-        
+        # Get the player character
+        from app.models import Player
+        player_result = await db.execute(
+            select(Player).where(Player.id == session.player_id)
+        )
+        player = player_result.scalar_one_or_none()
+
+        # Get scenario for this chatbot
+        from app.models import Scenario
+        scenario_result = await db.execute(
+            select(Scenario)
+            .where(Scenario.chatbot_id == session.chatbot_id)
+            .order_by(Scenario.is_default.desc(), Scenario.created_at.desc())
+            .limit(1)
+        )
+        scenario = scenario_result.scalar_one_or_none()
+
         # Get active characters from database, scoped to this chatbot
         char_query = select(Character).where(Character.is_active == True)
         if session.chatbot_id:
@@ -61,9 +74,28 @@ class WorldEngine:
 
         return {
             "world_state": session.world_state or self.default_world_state,
-            "current_location": session.current_location,
+            "current_location": session.current_location or (scenario.location if scenario else None),
             "current_arc": session.current_arc,
             "active_quests": session.active_quests or [],
+            "player": {
+                "name": player.name,
+                "hero_name": player.hero_name,
+                "quirk": player.quirk,
+                "quirk_description": player.quirk_description,
+                "quirk_positives": player.quirk_positives,
+                "quirk_negatives": player.quirk_negatives,
+                "age": player.age,
+                "gender": player.gender,
+                "national_origin": player.national_origin,
+                "appearance": player.appearance,
+                "background": player.background,
+            } if player else None,
+            "scenario": {
+                "name": scenario.name,
+                "introduction": scenario.introduction,
+                "location": scenario.location,
+                "description": scenario.description,
+            } if scenario else None,
             "characters": [
                 {
                     "name": c.name,
@@ -132,6 +164,9 @@ class WorldEngine:
         # Build system prompt (loads from DB per chatbot)
         system_prompt = await self._build_narrator_prompt(db, chatbot_id, context)
 
+        # Load all chatbot-specific prompts from DB
+        chatbot_prompts = await self._load_chatbot_prompts(db, chatbot_id)
+
         # If there's a nudge, append it to the player action for context
         effective_action = player_action
         if nudge:
@@ -148,6 +183,7 @@ class WorldEngine:
             memories=memories,
             model=model,
             action_type=action_type,
+            chatbot_prompts=chatbot_prompts,
         )
 
         # Extract memories from the exchange (character observations + global facts)
@@ -243,6 +279,23 @@ class WorldEngine:
             "time_advanced": time_advanced,
         }
 
+    async def _load_chatbot_prompts(
+        self,
+        db: AsyncSession,
+        chatbot_id: Optional[int],
+    ) -> Dict[str, str]:
+        """Load all chatbot-specific prompts from DB."""
+        if not chatbot_id:
+            return MHA_PROMPTS.copy()
+        
+        result = await db.execute(
+            select(Prompt).where(Prompt.chatbot_id == chatbot_id)
+        )
+        prompts = result.scalars().all()
+        if prompts:
+            return {p.name: p.content for p in prompts}
+        return MHA_PROMPTS.copy()
+
     async def _build_narrator_prompt(
         self,
         db: AsyncSession,
@@ -310,6 +363,46 @@ class WorldEngine:
             prompt += f"\nLocation: {context['current_location']}"
         if context.get("current_arc"):
             prompt += f"\nStory arc: {context['current_arc']}"
+
+        # Player character info
+        if context.get("player"):
+            p = context["player"]
+            prompt += "\n\nPlayer Character:"
+            if p.get("hero_name"):
+                prompt += f"\n  Hero Name: {p['hero_name']}"
+            if p.get("name"):
+                prompt += f"\n  Real Name: {p['name']}"
+            if p.get("age"):
+                prompt += f"\n  Age: {p['age']}"
+            if p.get("gender"):
+                prompt += f"\n  Gender: {p['gender']}"
+            if p.get("national_origin"):
+                prompt += f"\n  Origin: {p['national_origin']}"
+            if p.get("appearance"):
+                prompt += f"\n  Appearance: {p['appearance']}"
+            if p.get("quirk"):
+                prompt += f"\n  Quirk: {p['quirk']}"
+            if p.get("quirk_description"):
+                prompt += f"\n  Quirk Details: {p['quirk_description']}"
+            if p.get("quirk_positives"):
+                prompt += f"\n  Quirk Strengths: {p['quirk_positives']}"
+            if p.get("quirk_negatives"):
+                prompt += f"\n  Quirk Weaknesses: {p['quirk_negatives']}"
+            if p.get("background"):
+                prompt += f"\n  Background: {p['background']}"
+
+        # Scenario info
+        if context.get("scenario"):
+            s = context["scenario"]
+            prompt += "\n\nCurrent Scenario:"
+            if s.get("name"):
+                prompt += f"\n  Name: {s['name']}"
+            if s.get("description"):
+                prompt += f"\n  Description: {s['description']}"
+            if s.get("location"):
+                prompt += f"\n  Location: {s['location']}"
+            if s.get("introduction"):
+                prompt += f"\n  Introduction: {s['introduction']}"
 
         if context.get("characters"):
             prompt += "\n\nCharacters present in scene:"

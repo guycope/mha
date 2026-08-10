@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - RP Chatbot Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .hero-title { font-family: 'Bangers', cursive; letter-spacing: 2px; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <div class="flex justify-between items-center mb-4">
+                <a href="/" class="text-gray-400 hover:text-white transition-colors text-sm">&larr; Back to Hub</a>
+                <div id="user-dropdown"></div>
+            </div>
+            <h1 class="hero-title text-5xl text-red-400 mb-2">ADMIN PANEL</h1>
+            <p class="text-gray-400">Manage users and system settings</p>
+        </header>
+
+        <!-- Admin Only Notice -->
+        <div id="admin-notice" class="hidden bg-red-900/50 border border-red-700 rounded-lg p-4 mb-6 text-center">
+            <p class="text-red-400 font-semibold">Admin access required</p>
+        </div>
+
+        <!-- Users Table -->
+        <div id="users-section" class="bg-gray-800 rounded-lg p-6 shadow-xl fade-in">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-bold text-yellow-400">Users</h2>
+                <button onclick="loadUsers()" class="px-4 py-2 bg-gray-600 hover:bg-gray-700 rounded-lg text-sm font-semibold transition-colors">
+                    🔄 Refresh
+                </button>
+            </div>
+            
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b border-gray-700 text-left">
+                            <th class="pb-2 pr-4">ID</th>
+                            <th class="pb-2 pr-4">Username</th>
+                            <th class="pb-2 pr-4">Email</th>
+                            <th class="pb-2 pr-4">Role</th>
+                            <th class="pb-2 pr-4">Tier</th>
+                            <th class="pb-2 pr-4">Status</th>
+                            <th class="pb-2 pr-4">Created</th>
+                            <th class="pb-2">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="users-tbody">
+                        <tr><td colspan="8" class="py-4 text-center text-gray-500">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Edit User Modal -->
+        <div id="edit-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+            <div class="bg-gray-800 rounded-lg p-6 w-full max-w-md shadow-xl">
+                <h3 class="text-xl font-bold text-yellow-400 mb-4">Edit User</h3>
+                <input type="hidden" id="edit-user-id">
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">Username</label>
+                        <input type="text" id="edit-user-username" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">Email</label>
+                        <input type="email" id="edit-user-email" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">Role</label>
+                        <select id="edit-user-role" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                            <option value="user">User</option>
+                            <option value="admin">Admin</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">Tier</label>
+                        <select id="edit-user-tier" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                            <option value="free_basic">Free Basic</option>
+                            <option value="free_premium">Free Premium</option>
+                            <option value="paid_tier1">Paid Tier 1</option>
+                            <option value="paid_tier2">Paid Tier 2</option>
+                            <option value="paid_tier3">Paid Tier 3</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">New Password (leave blank to keep current)</label>
+                        <input type="password" id="edit-user-password" placeholder="••••••••" class="w-full px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" id="edit-user-active" class="w-4 h-4">
+                        <label for="edit-user-active" class="text-sm">Active</label>
+                    </div>
+                </div>
+                <div class="flex gap-2 mt-4">
+                    <button onclick="saveUser()" class="flex-1 px-4 py-2 bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold rounded-lg transition-colors">Save</button>
+                    <button onclick="closeEditModal()" class="px-4 py-2 bg-gray-600 hover:bg-gray-700 rounded-lg transition-colors">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/auth.js"></script>
+    <script>
+        if (!requireAuth()) { /* redirect handled */ }
+
+        const currentUser = getCurrentUser();
+        if (currentUser && currentUser.role !== 'admin') {
+            document.getElementById('admin-notice').classList.remove('hidden');
+            document.getElementById('users-section').classList.add('hidden');
+        } else {
+            renderUserDropdown('user-dropdown');
+            loadUsers();
+        }
+
+        async function loadUsers() {
+            try {
+                const response = await authFetch('/api/users/');
+                if (!response || !response.ok) return;
+                const users = await response.json();
+                renderUsers(users);
+            } catch (error) {
+                console.error('Error loading users:', error);
+            }
+        }
+
+        function renderUsers(users) {
+            const tbody = document.getElementById('users-tbody');
+            if (users.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="py-4 text-center text-gray-500">No users found</td></tr>';
+                return;
+            }
+
+            const tierLabels = {
+                'free_basic': 'Free',
+                'free_premium': 'Free+',
+                'paid_tier1': 'Tier 1',
+                'paid_tier2': 'Tier 2',
+                'paid_tier3': 'Tier 3'
+            };
+
+            tbody.innerHTML = users.map(u => `
+                <tr class="border-b border-gray-700/50 hover:bg-gray-700/30">
+                    <td class="py-2 pr-4">${u.id}</td>
+                    <td class="py-2 pr-4 font-medium">${u.username}</td>
+                    <td class="py-2 pr-4 text-gray-400">${u.email}</td>
+                    <td class="py-2 pr-4">
+                        <span class="px-2 py-0.5 rounded text-xs ${u.role === 'admin' ? 'bg-red-900 text-red-300' : 'bg-gray-700 text-gray-300'}">${u.role}</span>
+                    </td>
+                    <td class="py-2 pr-4">
+                        <span class="px-2 py-0.5 rounded text-xs bg-gray-700">${tierLabels[u.tier] || u.tier}</span>
+                    </td>
+                    <td class="py-2 pr-4">
+                        <span class="px-2 py-0.5 rounded text-xs ${u.is_active ? 'bg-green-900 text-green-300' : 'bg-red-900 text-red-300'}">${u.is_active ? 'Active' : 'Inactive'}</span>
+                    </td>
+                    <td class="py-2 pr-4 text-gray-400 text-xs">${new Date(u.created_at).toLocaleDateString()}</td>
+                    <td class="py-2">
+                        <button onclick="editUser(${u.id})" class="text-blue-400 hover:text-blue-300 text-xs mr-2">Edit</button>
+                        <button onclick="deleteUser(${u.id}, '${u.username}')" class="text-red-400 hover:text-red-300 text-xs">Delete</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        let allUsers = [];
+
+        async function editUser(userId) {
+            try {
+                const response = await authFetch(`/api/users/${userId}`);
+                if (!response || !response.ok) return;
+                const user = await response.json();
+
+                document.getElementById('edit-user-id').value = user.id;
+                document.getElementById('edit-user-username').value = user.username;
+                document.getElementById('edit-user-email').value = user.email;
+                document.getElementById('edit-user-role').value = user.role;
+                document.getElementById('edit-user-tier').value = user.tier;
+                document.getElementById('edit-user-password').value = '';
+                document.getElementById('edit-user-active').checked = user.is_active;
+                document.getElementById('edit-modal').classList.remove('hidden');
+            } catch (error) {
+                console.error('Error loading user:', error);
+            }
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.add('hidden');
+        }
+
+        async function saveUser() {
+            const userId = document.getElementById('edit-user-id').value;
+            const body = {
+                username: document.getElementById('edit-user-username').value.trim(),
+                email: document.getElementById('edit-user-email').value.trim(),
+                role: document.getElementById('edit-user-role').value,
+                tier: document.getElementById('edit-user-tier').value,
+                is_active: document.getElementById('edit-user-active').checked,
+            };
+            const password = document.getElementById('edit-user-password').value;
+            if (password) body.password = password;
+
+            try {
+                const response = await authFetch(`/api/users/${userId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                if (response && response.ok) {
+                    closeEditModal();
+                    loadUsers();
+                } else {
+                    alert('Error saving user');
+                }
+            } catch (error) {
+                console.error('Error saving user:', error);
+            }
+        }
+
+        async function deleteUser(userId, username) {
+            if (!confirm(`Delete user "${username}"? This cannot be undone.`)) return;
+            try {
+                const response = await authFetch(`/api/users/${userId}`, { method: 'DELETE' });
+                if (response && response.ok) {
+                    loadUsers();
+                } else {
+                    alert('Error deleting user');
+                }
+            } catch (error) {
+                console.error('Error deleting user:', error);
+            }
+        }
+    </script>
+</body>
+</html>

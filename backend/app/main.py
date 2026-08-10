@@ -4,7 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from contextlib import asynccontextmanager
 from app.database import init_db
-from app.routers import chat, players, characters, models, prompts, scenarios, wiki, chatbots, settings
+from app.routers import chat, players, characters, models, prompts, scenarios, wiki, chatbots, settings, auth, users
 from app.services.seed_data import seed_initial_data
 import os
 
@@ -32,6 +32,8 @@ app.include_router(models.router)
 app.include_router(prompts.router)
 app.include_router(chatbots.router)
 app.include_router(settings.router)
+app.include_router(auth.router)
+app.include_router(users.router)
 app.include_router(scenarios.router)
 app.include_router(wiki.router)
 
@@ -47,6 +49,33 @@ async def serve_frontend():
     if os.path.exists(frontend_file):
         return FileResponse(frontend_file)
     return {"message": "MHA RP Chatbot API is running. Frontend not found.", "path": frontend_path, "exists": os.path.exists(frontend_path)}
+
+@app.get("/login")
+async def serve_login_page():
+    """Serve the login page."""
+    login_file = os.path.join(frontend_path, "login.html")
+    if os.path.exists(login_file):
+        return FileResponse(login_file)
+    return {"message": "Login page not found."}
+
+
+@app.get("/profile")
+async def serve_profile_page():
+    """Serve the user profile page."""
+    profile_file = os.path.join(frontend_path, "profile.html")
+    if os.path.exists(profile_file):
+        return FileResponse(profile_file)
+    return {"message": "Profile page not found."}
+
+
+@app.get("/admin")
+async def serve_admin_page():
+    """Serve the admin panel page."""
+    admin_file = os.path.join(frontend_path, "admin.html")
+    if os.path.exists(admin_file):
+        return FileResponse(admin_file)
+    return {"message": "Admin page not found."}
+
 
 @app.get("/mha/characters")
 async def serve_characters_page():

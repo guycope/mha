@@ -41,6 +41,9 @@
     <div class="container mx-auto px-4 py-8 max-w-6xl">
         <!-- Header -->
         <header class="text-center mb-12">
+            <div class="flex justify-end mb-4">
+                <div id="user-dropdown"></div>
+            </div>
             <h1 class="hero-title text-6xl text-yellow-400 mb-2">RP HUB</h1>
             <p class="text-xl text-gray-300">Choose your adventure</p>
         </header>
@@ -307,6 +310,15 @@
         }
 
         loadChatbots();
+    </script>
+    <script src="/static/auth.js"></script>
+    <script>
+        // Auth check - redirect to login if not authenticated
+        if (!requireAuth()) {
+            // requireAuth handles redirect
+        } else {
+            renderUserDropdown('user-dropdown');
+        }
     </script>
 </body>
 </html>

@@ -44,11 +44,25 @@ AVAILABLE_MODELS = [
         "is_free": False,
     },
     {
-        "id": "openrouter/google/gemma-4-31b-it:free",
-        "name": "Gemma 4 31B",
+        "id": "openrouter/google/gemma-4-26b-a4b-it",
+        "name": "Gemma 4 26B A4B IT",
         "provider": "Google",
-        "description": "Fast, efficient model for general RP",
+        "description": "Compact efficient model with mixture-of-experts architecture",
+        "is_free": False,
+    },
+    {
+        "id": "openrouter/google/gemma-4-31b-it:free",
+        "name": "Gemma 4 31B (Free)",
+        "provider": "Google",
+        "description": "Fast, efficient model for general RP (free tier)",
         "is_free": True,
+    },
+    {
+        "id": "openrouter/google/gemma-4-31b-it",
+        "name": "Gemma 4 31B IT",
+        "provider": "Google",
+        "description": "Full precision Gemma 4 31B for high quality RP",
+        "is_free": False,
     },
     {
         "id": "openrouter/inclusionai/ling-3.0-flash:free",

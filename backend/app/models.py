@@ -17,6 +17,26 @@ class GlobalSettings(Base):
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
 
+class User(Base):
+    """User accounts with roles and subscription tiers."""
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True)
+    email = Column(String(255), unique=True, nullable=False, index=True)
+    username = Column(String(100), unique=True, nullable=False, index=True)
+    password_hash = Column(String(255), nullable=False)
+    role = Column(String(20), default="user")  # "admin" or "user"
+    tier = Column(String(30), default="free_basic")  # free_basic, free_premium, paid_tier1, paid_tier2, paid_tier3
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    # Relationships
+    players = relationship("Player", back_populates="user", cascade="all, delete-orphan")
+    scenarios = relationship("Scenario", back_populates="user", cascade="all, delete-orphan")
+    sessions = relationship("Session", back_populates="user", cascade="all, delete-orphan")
+
+
 class Chatbot(Base):
     __tablename__ = "chatbots"
 
@@ -54,6 +74,7 @@ class Player(Base):
     __tablename__ = "players"
 
     id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     chatbot_id = Column(Integer, ForeignKey("chatbots.id"), nullable=False)
     name = Column(String(100), nullable=False)
     hero_name = Column(String(100))
@@ -73,6 +94,7 @@ class Player(Base):
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
+    user = relationship("User", back_populates="players")
     chatbot = relationship("Chatbot", back_populates="players")
     sessions = relationship("Session", back_populates="player", cascade="all, delete-orphan")
 
@@ -81,8 +103,10 @@ class Session(Base):
     __tablename__ = "sessions"
 
     id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     chatbot_id = Column(Integer, ForeignKey("chatbots.id"), nullable=False)
     player_id = Column(Integer, ForeignKey("players.id"), nullable=False)
+    scenario_id = Column(Integer, ForeignKey("scenarios.id"), nullable=True)
     title = Column(String(200))
     current_location = Column(String(200))
     current_arc = Column(String(200))
@@ -93,8 +117,10 @@ class Session(Base):
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
+    user = relationship("User", back_populates="sessions")
     chatbot = relationship("Chatbot", back_populates="sessions")
     player = relationship("Player", back_populates="sessions")
+    scenario = relationship("Scenario", back_populates="sessions")
     messages = relationship("Message", back_populates="session", cascade="all, delete-orphan")
     character_memories = relationship("CharacterMemory", back_populates="session", cascade="all, delete-orphan")
 
@@ -151,6 +177,7 @@ class Scenario(Base):
     __tablename__ = "scenarios"
 
     id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     chatbot_id = Column(Integer, ForeignKey("chatbots.id"), nullable=False)
     name = Column(String(200), nullable=False)
     description = Column(Text)
@@ -165,7 +192,9 @@ class Scenario(Base):
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
+    user = relationship("User", back_populates="scenarios")
     chatbot = relationship("Chatbot", back_populates="scenarios")
+    sessions = relationship("Session", back_populates="scenario", cascade="all, delete-orphan")
 
 
 class CharacterMemory(Base):

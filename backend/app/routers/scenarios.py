@@ -5,7 +5,8 @@ from sqlalchemy import select, update, delete
 from typing import List
 from app.database import get_db
 from app.schemas import ScenarioCreate, ScenarioResponse
-from app.models import Scenario
+from app.models import Scenario, User
+from app.auth import get_current_user, check_tier_limit
 
 router = APIRouter(prefix="/api/scenarios", tags=["scenarios"])
 
@@ -13,16 +14,27 @@ router = APIRouter(prefix="/api/scenarios", tags=["scenarios"])
 @router.post("/", response_model=ScenarioResponse)
 async def create_scenario(
     scenario_data: ScenarioCreate,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Create a new scenario."""
-    # If this is marked as default, unset any existing default
+    # Ensure user_id matches current user
+    if current_user.role != "admin" and scenario_data.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Cannot create scenarios for other users")
+    
+    # Check tier limit
+    await check_tier_limit(db, current_user, "scenario")
+    
+    # If this is marked as default, unset any existing default for this user+chatbot
     if scenario_data.is_default:
         await db.execute(
-            update(Scenario).where(Scenario.is_default == True).values(is_default=False)
+            update(Scenario)
+            .where(Scenario.user_id == scenario_data.user_id, Scenario.chatbot_id == scenario_data.chatbot_id)
+            .values(is_default=False)
         )
     
     scenario = Scenario(
+        user_id=scenario_data.user_id,
         chatbot_id=scenario_data.chatbot_id,
         name=scenario_data.name,
         description=scenario_data.description,
@@ -44,10 +56,13 @@ async def create_scenario(
 @router.get("/", response_model=List[ScenarioResponse])
 async def list_scenarios(
     chatbot_id: int = None,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """List all scenarios, optionally filtered by chatbot."""
+    """List scenarios for the current user (admin can see all)."""
     query = select(Scenario)
+    if current_user.role != "admin":
+        query = query.where(Scenario.user_id == current_user.id)
     if chatbot_id is not None:
         query = query.where(Scenario.chatbot_id == chatbot_id)
     query = query.order_by(Scenario.created_at.desc())
@@ -58,18 +73,19 @@ async def list_scenarios(
 @router.get("/default", response_model=ScenarioResponse)
 async def get_default_scenario(
     chatbot_id: int = None,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Get the default scenario, optionally for a specific chatbot."""
-    query = select(Scenario).where(Scenario.is_default == True)
+    """Get the default scenario for the current user."""
+    query = select(Scenario).where(Scenario.is_default == True, Scenario.user_id == current_user.id)
     if chatbot_id is not None:
         query = query.where(Scenario.chatbot_id == chatbot_id)
     result = await db.execute(query)
     scenario = result.scalar_one_or_none()
     
-    # If no default, return the most recently created scenario
+    # If no default, return the most recently created scenario for this user
     if not scenario:
-        query = select(Scenario)
+        query = select(Scenario).where(Scenario.user_id == current_user.id)
         if chatbot_id is not None:
             query = query.where(Scenario.chatbot_id == chatbot_id)
         query = query.order_by(Scenario.created_at.desc()).limit(1)
@@ -85,12 +101,14 @@ async def get_default_scenario(
 @router.get("/{scenario_id}", response_model=ScenarioResponse)
 async def get_scenario(
     scenario_id: int,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Get a scenario by ID."""
-    result = await db.execute(
-        select(Scenario).where(Scenario.id == scenario_id)
-    )
+    query = select(Scenario).where(Scenario.id == scenario_id)
+    if current_user.role != "admin":
+        query = query.where(Scenario.user_id == current_user.id)
+    result = await db.execute(query)
     scenario = result.scalar_one_or_none()
     if not scenario:
         raise HTTPException(status_code=404, detail="Scenario not found")
@@ -101,20 +119,24 @@ async def get_scenario(
 async def update_scenario(
     scenario_id: int,
     scenario_data: ScenarioCreate,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Update a scenario."""
-    result = await db.execute(
-        select(Scenario).where(Scenario.id == scenario_id)
-    )
+    query = select(Scenario).where(Scenario.id == scenario_id)
+    if current_user.role != "admin":
+        query = query.where(Scenario.user_id == current_user.id)
+    result = await db.execute(query)
     scenario = result.scalar_one_or_none()
     if not scenario:
         raise HTTPException(status_code=404, detail="Scenario not found")
     
-    # If this is marked as default, unset any existing default
+    # If this is marked as default, unset any existing default for this user+chatbot
     if scenario_data.is_default:
         await db.execute(
-            update(Scenario).where(Scenario.is_default == True).values(is_default=False)
+            update(Scenario)
+            .where(Scenario.user_id == scenario.user_id, Scenario.chatbot_id == scenario.chatbot_id)
+            .values(is_default=False)
         )
     
     # Update fields
@@ -137,21 +159,24 @@ async def update_scenario(
 @router.put("/{scenario_id}/set-default", response_model=ScenarioResponse)
 async def set_default_scenario(
     scenario_id: int,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Set a scenario as the default."""
-    # Unset all defaults
-    await db.execute(
-        update(Scenario).where(Scenario.is_default == True).values(is_default=False)
-    )
-    
-    # Set this scenario as default
-    result = await db.execute(
-        select(Scenario).where(Scenario.id == scenario_id)
-    )
+    query = select(Scenario).where(Scenario.id == scenario_id)
+    if current_user.role != "admin":
+        query = query.where(Scenario.user_id == current_user.id)
+    result = await db.execute(query)
     scenario = result.scalar_one_or_none()
     if not scenario:
         raise HTTPException(status_code=404, detail="Scenario not found")
+    
+    # Unset defaults for this user+chatbot
+    await db.execute(
+        update(Scenario)
+        .where(Scenario.user_id == scenario.user_id, Scenario.chatbot_id == scenario.chatbot_id)
+        .values(is_default=False)
+    )
     
     scenario.is_default = True
     await db.commit()
@@ -162,12 +187,14 @@ async def set_default_scenario(
 @router.delete("/{scenario_id}")
 async def delete_scenario(
     scenario_id: int,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Delete a scenario."""
-    result = await db.execute(
-        select(Scenario).where(Scenario.id == scenario_id)
-    )
+    query = select(Scenario).where(Scenario.id == scenario_id)
+    if current_user.role != "admin":
+        query = query.where(Scenario.user_id == current_user.id)
+    result = await db.execute(query)
     scenario = result.scalar_one_or_none()
     if not scenario:
         raise HTTPException(status_code=404, detail="Scenario not found")

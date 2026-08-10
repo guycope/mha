@@ -924,11 +924,7 @@
 
                 if (response.ok) {
                     alert('✅ Scenario saved successfully!');
-                    await loadScenarios();
-                    clearScenarioForm();
-                    currentScenarioId = null;
-                    document.getElementById('delete-scenario-btn').classList.add('hidden');
-                    document.getElementById('scenario-manager-selector').value = '';
+                    window.location.reload();
                 } else {
                     alert('❌ Error saving scenario.');
                 }
@@ -1187,9 +1183,7 @@
                     const saved = await response.json();
                     currentCharacterId = saved.id;
                     alert('✅ Character saved successfully!');
-                    await loadCharacters(); // Refresh character list
-                    // Select the saved character in dropdown
-                    document.getElementById('character-selector').value = saved.id;
+                    window.location.reload();
                 } else {
                     alert('❌ Error saving character.');
                 }
