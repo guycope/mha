@@ -1,5 +1,5 @@
 """MHA RP Chatbot - Chat Router"""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List, Optional
@@ -7,7 +7,8 @@ from app.database import get_db
 from app.schemas import ChatRequest, ChatResponse, MessageResponse, SessionCreate, SessionResponse, TimeAdvanceRequest
 from app.models import Session, Message, Player, CharacterMemory, User, Scenario
 from app.services import world_engine, memory_service, llm_service
-from app.auth import get_current_user
+from app.auth import get_current_user, is_admin
+from app.rate_limiter import limiter, CHAT_RATE_LIMIT
 from sqlalchemy import select, delete as sql_delete
 import json
 
@@ -21,13 +22,14 @@ async def create_session(
     db: AsyncSession = Depends(get_db),
 ):
     """Create a new RP session for a player. Enforces one session per (user, chatbot, character, scenario) combo."""
-    # Ensure user_id matches current user
-    if current_user.role != "admin" and session_data.user_id != current_user.id:
+    # Ensure user_id matches current user (admins can create for any user)
+    if not is_admin(current_user) and session_data.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Cannot create sessions for other users")
     
-    # Verify player exists and belongs to user
+    # Verify player exists and belongs to user (admins bypass ownership check)
+    player_owner_id = session_data.user_id if is_admin(current_user) else current_user.id
     result = await db.execute(
-        select(Player).where(Player.id == session_data.player_id, Player.user_id == current_user.id)
+        select(Player).where(Player.id == session_data.player_id, Player.user_id == player_owner_id)
     )
     player = result.scalar_one_or_none()
     if not player:
@@ -35,7 +37,7 @@ async def create_session(
     
     # Check if a session already exists for this combo
     existing_query = select(Session).where(
-        Session.user_id == current_user.id,
+        Session.user_id == session_data.user_id,
         Session.chatbot_id == session_data.chatbot_id,
         Session.player_id == session_data.player_id,
     )
@@ -71,7 +73,7 @@ async def create_session(
         world_state.update(scenario.initial_state)
     
     session = Session(
-        user_id=current_user.id,
+        user_id=session_data.user_id,
         chatbot_id=session_data.chatbot_id,
         player_id=session_data.player_id,
         scenario_id=session_data.scenario_id,
@@ -91,8 +93,10 @@ async def list_sessions(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """List all sessions for the current user."""
-    query = select(Session).where(Session.user_id == current_user.id)
+    """List all sessions for the current user (admins can see all)."""
+    query = select(Session)
+    if not is_admin(current_user):
+        query = query.where(Session.user_id == current_user.id)
     if chatbot_id is not None:
         query = query.where(Session.chatbot_id == chatbot_id)
     query = query.order_by(Session.updated_at.desc())
@@ -108,7 +112,7 @@ async def get_session(
 ):
     """Get session details."""
     query = select(Session).where(Session.id == session_id)
-    if current_user.role != "admin":
+    if not is_admin(current_user):
         query = query.where(Session.user_id == current_user.id)
     result = await db.execute(query)
     session = result.scalar_one_or_none()
@@ -118,7 +122,9 @@ async def get_session(
 
 
 @router.post("/session/{session_id}/message", response_model=ChatResponse)
+@limiter.limit(CHAT_RATE_LIMIT)
 async def send_message(
+    request: Request,
     session_id: int,
     chat_request: ChatRequest,
     current_user: User = Depends(get_current_user),
@@ -179,7 +185,7 @@ async def get_messages(
     """Get message history for a session."""
     # Verify session belongs to user
     query = select(Session).where(Session.id == session_id)
-    if current_user.role != "admin":
+    if not is_admin(current_user):
         query = query.where(Session.user_id == current_user.id)
     result = await db.execute(query)
     if not result.scalar_one_or_none():
@@ -205,7 +211,7 @@ async def search_memories(
     """Search long-term memories for the session."""
     # Verify session belongs to user
     sess_query = select(Session).where(Session.id == session_id)
-    if current_user.role != "admin":
+    if not is_admin(current_user):
         sess_query = sess_query.where(Session.user_id == current_user.id)
     result = await db.execute(sess_query)
     if not result.scalar_one_or_none():
@@ -220,7 +226,9 @@ async def search_memories(
 
 
 @router.post("/session/{session_id}/message/stream")
+@limiter.limit(CHAT_RATE_LIMIT)
 async def send_message_stream(
+    request: Request,
     session_id: int,
     chat_request: ChatRequest,
     current_user: User = Depends(get_current_user),
@@ -229,7 +237,7 @@ async def send_message_stream(
     """Send a message and get streaming response."""
     # Verify session exists and belongs to user
     query = select(Session).where(Session.id == session_id)
-    if current_user.role != "admin":
+    if not is_admin(current_user):
         query = query.where(Session.user_id == current_user.id)
     result = await db.execute(query)
     session = result.scalar_one_or_none()
@@ -356,7 +364,7 @@ async def delete_message(
     """Delete a message and all subsequent messages in the session."""
     # Verify session belongs to user
     query = select(Session).where(Session.id == session_id)
-    if current_user.role != "admin":
+    if not is_admin(current_user):
         query = query.where(Session.user_id == current_user.id)
     result = await db.execute(query)
     if not result.scalar_one_or_none():
@@ -396,7 +404,7 @@ async def resubmit_message(
     Optionally include a nudge (clarification) in the body."""
     # Verify session belongs to user
     query = select(Session).where(Session.id == session_id)
-    if current_user.role != "admin":
+    if not is_admin(current_user):
         query = query.where(Session.user_id == current_user.id)
     result = await db.execute(query)
     if not result.scalar_one_or_none():
@@ -461,7 +469,7 @@ async def edit_and_resubmit_message(
     """Edit a player message and re-submit it. Deletes subsequent messages and generates new response."""
     # Verify session belongs to user
     query = select(Session).where(Session.id == session_id)
-    if current_user.role != "admin":
+    if not is_admin(current_user):
         query = query.where(Session.user_id == current_user.id)
     result = await db.execute(query)
     if not result.scalar_one_or_none():
@@ -514,141 +522,3 @@ async def edit_and_resubmit_message(
         world_state_update=result.get("world_state_update"),
         memory_stored=result["memory_stored"],
     )
-
-
-@router.post("/session/{session_id}/reset")
-async def reset_session(
-    session_id: int,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """Reset a session: delete all messages but keep metadata."""
-    # Verify session belongs to user
-    query = select(Session).where(Session.id == session_id)
-    if current_user.role != "admin":
-        query = query.where(Session.user_id == current_user.id)
-    result = await db.execute(query)
-    session = result.scalar_one_or_none()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
-
-    # Delete all messages
-    await db.execute(
-        sql_delete(Message).where(Message.session_id == session_id)
-    )
-
-    # Reset world state to defaults
-    session.world_state = {
-        "time_of_day": "morning",
-        "weather": "clear",
-        "current_arc": "introduction",
-        "tension_level": 0.3,
-        "active_threats": [],
-        "public_sentiment": "neutral",
-    }
-    await db.commit()
-
-    # Get scenario introduction if available
-    intro_message = "Your adventure begins anew..."
-    result = await db.execute(
-        select(Scenario)
-        .where(Scenario.chatbot_id == session.chatbot_id)
-        .order_by(Scenario.is_default.desc(), Scenario.created_at.desc())
-        .limit(1)
-    )
-    scenario = result.scalar_one_or_none()
-    if scenario and scenario.introduction:
-        intro_message = scenario.introduction
-        if scenario.location:
-            session.current_location = scenario.location
-
-    await db.commit()
-
-    return {
-        "detail": "Session reset",
-        "introduction": intro_message,
-        "world_state_update": {
-            "location": session.current_location,
-            "arc": "Introduction",
-        },
-    }
-
-
-@router.post("/session/{session_id}/time/advance")
-async def advance_time(
-    session_id: int,
-    request: TimeAdvanceRequest,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """Manually advance the in-universe time."""
-    # Verify session belongs to user
-    query = select(Session).where(Session.id == session_id)
-    if current_user.role != "admin":
-        query = query.where(Session.user_id == current_user.id)
-    result = await db.execute(query)
-    session = result.scalar_one_or_none()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
-
-    new_time = memory_service.advance_in_universe_time(
-        session.in_universe_time, request.amount
-    )
-    session.in_universe_time = new_time
-    await db.commit()
-
-    return {
-        "in_universe_time": new_time,
-        "advanced_by": request.amount,
-    }
-
-
-@router.get("/session/{session_id}/memories/characters")
-async def get_character_memories(
-    session_id: int,
-    character_names: str = None,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """Get per-character memories. Pass character_names as comma-separated list."""
-    # Verify session belongs to user
-    query = select(Session).where(Session.id == session_id)
-    if current_user.role != "admin":
-        query = query.where(Session.user_id == current_user.id)
-    result = await db.execute(query)
-    if not result.scalar_one_or_none():
-        raise HTTPException(status_code=404, detail="Session not found")
-
-    if not character_names:
-        result = await db.execute(
-            select(CharacterMemory.character_name)
-            .where(CharacterMemory.session_id == session_id)
-            .distinct()
-        )
-        names = [row[0] for row in result.all()]
-    else:
-        names = [n.strip() for n in character_names.split(",")]
-
-    memories = await memory_service.get_character_memories(
-        db, session_id, names, limit_per_character=20
-    )
-    return {"character_memories": memories}
-
-
-@router.get("/session/{session_id}/memories/global")
-async def get_global_facts(
-    session_id: int,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """Get global facts for a session."""
-    # Verify session belongs to user
-    query = select(Session).where(Session.id == session_id)
-    if current_user.role != "admin":
-        query = query.where(Session.user_id == current_user.id)
-    result = await db.execute(query)
-    if not result.scalar_one_or_none():
-        raise HTTPException(status_code=404, detail="Session not found")
-
-    facts = await memory_service.get_global_facts(db, session_id, limit=50)
-    return {"global_facts": facts}

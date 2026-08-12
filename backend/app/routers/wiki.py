@@ -1,5 +1,5 @@
 """MHA RP Chatbot - Wiki Integration Router"""
-from fastapi import APIRouter, HTTPException, UploadFile, File
+from fastapi import APIRouter, HTTPException, UploadFile, File, Depends
 from pydantic import BaseModel
 from typing import List, Optional, Dict, Any
 import httpx
@@ -7,10 +7,10 @@ import re
 import json
 from app.database import get_db
 from sqlalchemy.ext.asyncio import AsyncSession
-from fastapi import Depends
-from app.models import Character
+from app.models import Character, User
 from sqlalchemy import select
 from bs4 import BeautifulSoup
+from app.auth import get_current_user, is_admin
 
 router = APIRouter(prefix="/api/wiki", tags=["wiki"])
 
@@ -39,9 +39,13 @@ class WikiImportResponse(BaseModel):
 @router.post("/import")
 async def import_from_wiki(
     request: WikiImportRequest,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    """Import characters from a wiki URL."""
+    """Import characters from a wiki URL. Only admins can import characters."""
+    if not is_admin(current_user):
+        raise HTTPException(status_code=403, detail="Only admins can import characters")
+    
     try:
         # Fetch the wiki page with browser-like headers
         headers = {
@@ -183,9 +187,13 @@ def parse_wiki_content(html: str, css_selector: Optional[str] = None) -> List[Di
 
 @router.post("/import/fandom")
 async def import_from_fandom(
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    """Import characters from the MHA Fandom Wiki."""
+    """Import characters from the MHA Fandom Wiki. Only admins can import characters."""
+    if not is_admin(current_user):
+        raise HTTPException(status_code=403, detail="Only admins can import characters")
+    
     from app.services.character_database import MHA_CHARACTERS
     
     try:

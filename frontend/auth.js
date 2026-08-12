@@ -40,7 +40,7 @@ async function authFetch(url, options = {}) {
     const token = getAuthToken();
     if (!token) {
         window.location.href = '/login';
-        return;
+        return null;
     }
     
     options.headers = options.headers || {};
@@ -51,7 +51,7 @@ async function authFetch(url, options = {}) {
     // If 401, token is invalid/expired
     if (response.status === 401) {
         logout();
-        return;
+        return null;
     }
     
     return response;

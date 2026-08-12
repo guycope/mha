@@ -6,7 +6,7 @@ from typing import List
 from app.database import get_db
 from app.schemas import ScenarioCreate, ScenarioResponse
 from app.models import Scenario, User
-from app.auth import get_current_user, check_tier_limit
+from app.auth import get_current_user, check_tier_limit, is_admin
 
 router = APIRouter(prefix="/api/scenarios", tags=["scenarios"])
 
@@ -19,7 +19,7 @@ async def create_scenario(
 ):
     """Create a new scenario."""
     # Ensure user_id matches current user
-    if current_user.role != "admin" and scenario_data.user_id != current_user.id:
+    if not is_admin(current_user) and scenario_data.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Cannot create scenarios for other users")
     
     # Check tier limit
@@ -61,7 +61,7 @@ async def list_scenarios(
 ):
     """List scenarios for the current user (admin can see all)."""
     query = select(Scenario)
-    if current_user.role != "admin":
+    if not is_admin(current_user):
         query = query.where(Scenario.user_id == current_user.id)
     if chatbot_id is not None:
         query = query.where(Scenario.chatbot_id == chatbot_id)
@@ -106,7 +106,7 @@ async def get_scenario(
 ):
     """Get a scenario by ID."""
     query = select(Scenario).where(Scenario.id == scenario_id)
-    if current_user.role != "admin":
+    if not is_admin(current_user):
         query = query.where(Scenario.user_id == current_user.id)
     result = await db.execute(query)
     scenario = result.scalar_one_or_none()
@@ -124,7 +124,7 @@ async def update_scenario(
 ):
     """Update a scenario."""
     query = select(Scenario).where(Scenario.id == scenario_id)
-    if current_user.role != "admin":
+    if not is_admin(current_user):
         query = query.where(Scenario.user_id == current_user.id)
     result = await db.execute(query)
     scenario = result.scalar_one_or_none()
@@ -164,7 +164,7 @@ async def set_default_scenario(
 ):
     """Set a scenario as the default."""
     query = select(Scenario).where(Scenario.id == scenario_id)
-    if current_user.role != "admin":
+    if not is_admin(current_user):
         query = query.where(Scenario.user_id == current_user.id)
     result = await db.execute(query)
     scenario = result.scalar_one_or_none()
@@ -192,7 +192,7 @@ async def delete_scenario(
 ):
     """Delete a scenario."""
     query = select(Scenario).where(Scenario.id == scenario_id)
-    if current_user.role != "admin":
+    if not is_admin(current_user):
         query = query.where(Scenario.user_id == current_user.id)
     result = await db.execute(query)
     scenario = result.scalar_one_or_none()

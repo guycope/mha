@@ -1,7 +1,9 @@
 """MHA RP Chatbot - Model Router"""
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from typing import List, Dict
 from pydantic import BaseModel
+from app.auth import get_current_user
+from app.models import User
 
 router = APIRouter(prefix="/api/models", tags=["models"])
 
@@ -96,13 +98,13 @@ AVAILABLE_MODELS = [
 
 
 @router.get("/", response_model=List[ModelInfo])
-async def list_models():
+async def list_models(current_user: User = Depends(get_current_user)):
     """Get list of available models."""
     return [ModelInfo(**model) for model in AVAILABLE_MODELS]
 
 
 @router.get("/{model_id}")
-async def get_model(model_id: str):
+async def get_model(model_id: str, current_user: User = Depends(get_current_user)):
     """Get model details by ID."""
     for model in AVAILABLE_MODELS:
         if model["id"] == model_id:

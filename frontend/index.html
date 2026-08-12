@@ -153,12 +153,13 @@
         </div>
     </div>
 
+    <script src="/static/auth.js"></script>
     <script>
         let chatbots = [];
 
         async function loadChatbots() {
             try {
-                const response = await fetch('/api/chatbots/');
+                const response = await authFetch('/api/chatbots/');
                 chatbots = await response.json();
                 renderChatbots();
             } catch (error) {
@@ -212,7 +213,7 @@
             if (!name) { alert('Please enter a name!'); return; }
             
             try {
-                const response = await fetch('/api/chatbots/', {
+                const response = await authFetch('/api/chatbots/', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ name, description, icon, theme_color: themeColor, system_prompt: systemPrompt || null })
@@ -245,7 +246,7 @@
             if (newSystemPrompt === null) return;
             
             try {
-                const response = await fetch('/api/chatbots/' + chatbotId, {
+                const response = await authFetch('/api/chatbots/' + chatbotId, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ name: newName, description: newDescription, icon: newIcon, theme_color: bot.theme_color, system_prompt: newSystemPrompt || null })
@@ -258,7 +259,7 @@
         async function deleteChatbot(chatbotId) {
             if (!confirm('Delete this chatbot and ALL its data? This cannot be undone.')) return;
             try {
-                const response = await fetch('/api/chatbots/' + chatbotId, { method: 'DELETE' });
+                const response = await authFetch('/api/chatbots/' + chatbotId, { method: 'DELETE' });
                 if (response.ok) { alert('Deleted!'); await loadChatbots(); }
                 else { alert('Error deleting.'); }
             } catch (error) { console.error(error); alert('Error deleting.'); }
@@ -275,7 +276,7 @@
 
         async function loadGlobalSettings() {
             try {
-                const response = await fetch('/api/settings/');
+                const response = await authFetch('/api/settings/');
                 const data = await response.json();
                 document.getElementById('gs-general-prompt').value = data.general_prompt || '';
                 document.getElementById('gs-sfw').value = data.content_guidelines_sfw || '';
@@ -288,7 +289,7 @@
 
         async function saveGlobalSettings() {
             try {
-                const response = await fetch('/api/settings/', {
+                const response = await authFetch('/api/settings/', {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -311,7 +312,6 @@
 
         loadChatbots();
     </script>
-    <script src="/static/auth.js"></script>
     <script>
         // Auth check - redirect to login if not authenticated
         if (!requireAuth()) {

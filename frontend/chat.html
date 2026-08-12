@@ -51,7 +51,10 @@
         <header class="text-center mb-8">
             <div class="flex justify-between items-center mb-4">
                 <a href="/" class="text-gray-400 hover:text-white transition-colors text-sm">&larr; Back to Hub</a>
-                <a href="/mha/characters" class="text-gray-400 hover:text-white transition-colors text-sm">Character Database &rarr;</a>
+                <div class="flex items-center gap-4">
+                    <div id="user-dropdown"></div>
+                    <a href="/mha/characters" class="text-gray-400 hover:text-white transition-colors text-sm">Character Database &rarr;</a>
+                </div>
             </div>
             <h1 class="hero-title text-6xl text-yellow-400 mb-2">PLUS ULTRA!</h1>
             <p class="text-xl text-gray-300">My Hero Academia Roleplaying Adventure</p>
@@ -461,7 +464,7 @@
         // Load available models on page load
         async function loadModels() {
             try {
-                const response = await fetch('/api/models/');
+                const response = await authFetch('/api/models/');
                 availableModels = await response.json();
                 
                 const select = document.getElementById('model-select');
@@ -496,7 +499,7 @@
         async function loadCharacters() {
             try {
                 const url = chatbotId ? `/api/players/?chatbot_id=${chatbotId}` : '/api/players/';
-                const response = await fetch(url);
+                const response = await authFetch(url);
                 const characters = await response.json();
                 
                 const selector = document.getElementById('character-selector');
@@ -533,7 +536,7 @@
             }
             
             try {
-                const response = await fetch(`/api/players/${characterId}`);
+                const response = await authFetch(`/api/players/${characterId}`);
                 const char = await response.json();
                 
                 // Populate form
@@ -593,7 +596,7 @@
                 try {
                     const session = JSON.parse(savedSession);
                     // Verify session still exists
-                    const resp = await fetch(`/api/chat/session/${session.id}`);
+                    const resp = await authFetch(`/api/chat/session/${session.id}`);
                     if (resp.ok) {
                         currentSession = session;
                         // Show resume button + start fresh button
@@ -624,13 +627,13 @@
             
             try {
                 const charUrl = chatbotId ? `/api/players/default?chatbot_id=${chatbotId}` : '/api/players/default';
-                const charResp = await fetch(charUrl);
+                const charResp = await authFetch(charUrl);
                 hasDefaultChar = charResp.ok;
             } catch (e) { hasDefaultChar = false; }
             
             try {
                 const scUrl = chatbotId ? `/api/scenarios/?chatbot_id=${chatbotId}` : '/api/scenarios/';
-                const scResp = await fetch(scUrl);
+                const scResp = await authFetch(scUrl);
                 const scenarios = await scResp.json();
                 hasScenarios = scenarios.length > 0;
             } catch (e) { hasScenarios = false; }
@@ -651,7 +654,7 @@
             // Load the default character into the form, then start
             try {
                 const charUrl = chatbotId ? `/api/players/default?chatbot_id=${chatbotId}` : '/api/players/default';
-                const resp = await fetch(charUrl);
+                const resp = await authFetch(charUrl);
                 if (!resp.ok) {
                     toggleSection('setup-section');
                     return;
@@ -676,7 +679,7 @@
                 // Select default scenario if available
                 const scUrl = chatbotId ? `/api/scenarios/default?chatbot_id=${chatbotId}` : '/api/scenarios/default';
                 try {
-                    const scResp = await fetch(scUrl);
+                    const scResp = await authFetch(scUrl);
                     if (scResp.ok) {
                         const scenario = await scResp.json();
                         document.getElementById('scenario-selector').value = scenario.id;
@@ -700,7 +703,7 @@
             
             // Load message history
             try {
-                const resp = await fetch(`/api/chat/session/${session.id}/messages`);
+                const resp = await authFetch(`/api/chat/session/${session.id}/messages`);
                 const messages = await resp.json();
                 
                 // Switch to chat view
@@ -744,7 +747,7 @@
             if (!confirm('Reset the chat to the initial scenario? All messages will be deleted.')) return;
             
             try {
-                const response = await fetch(`/api/chat/session/${currentSession.id}/reset`, {
+                const response = await authFetch(`/api/chat/session/${currentSession.id}/reset`, {
                     method: 'POST'
                 });
                 if (response.ok) {
@@ -771,7 +774,7 @@
         async function loadScenarios() {
             try {
                 const url = chatbotId ? `/api/scenarios/?chatbot_id=${chatbotId}` : '/api/scenarios/';
-                const response = await fetch(url);
+                const response = await authFetch(url);
                 const scenarios = await response.json();
                 
                 // Populate scenario selector in setup
@@ -838,7 +841,7 @@
             }
             
             try {
-                const response = await fetch(`/api/scenarios/${scenarioId}`);
+                const response = await authFetch(`/api/scenarios/${scenarioId}`);
                 const scenario = await response.json();
                 
                 document.getElementById('scenario-name').value = scenario.name || '';
@@ -909,13 +912,13 @@
             try {
                 let response;
                 if (currentScenarioId) {
-                    response = await fetch(`/api/scenarios/${currentScenarioId}`, {
+                    response = await authFetch(`/api/scenarios/${currentScenarioId}`, {
                         method: 'PUT',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(scenarioData)
                     });
                 } else {
-                    response = await fetch('/api/scenarios/', {
+                    response = await authFetch('/api/scenarios/', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(scenarioData)
@@ -945,7 +948,7 @@
             }
 
             try {
-                const response = await fetch(`/api/scenarios/${currentScenarioId}`, {
+                const response = await authFetch(`/api/scenarios/${currentScenarioId}`, {
                     method: 'DELETE'
                 });
 
@@ -969,7 +972,7 @@
         async function loadPrompts() {
             try {
                 const url = chatbotId ? `/api/prompts/?chatbot_id=${chatbotId}` : '/api/prompts/';
-                const response = await fetch(url);
+                const response = await authFetch(url);
                 const data = await response.json();
                 
                 // Populate textareas
@@ -1000,7 +1003,7 @@
                         const promptUrl = chatbotId
                             ? `/api/prompts/${id}?chatbot_id=${chatbotId}`
                             : `/api/prompts/${id}`;
-                        await fetch(promptUrl, {
+                        await authFetch(promptUrl, {
                             method: 'PUT',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
@@ -1025,7 +1028,7 @@
             
             try {
                 const resetUrl = chatbotId ? `/api/prompts/reset?chatbot_id=${chatbotId}` : '/api/prompts/reset';
-                await fetch(resetUrl, { method: 'POST' });
+                await authFetch(resetUrl, { method: 'POST' });
                 await loadPrompts();
                 alert('✅ Prompts reset to defaults!');
             } catch (error) {
@@ -1056,7 +1059,7 @@
 
             try {
                 // Create player
-                const playerResponse = await fetch('/api/players/', {
+                const playerResponse = await authFetch('/api/players/', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -1083,7 +1086,7 @@
                     ? `/api/chat/session?scenario_id=${scenarioId}`
                     : '/api/chat/session';
                 
-                const sessionResponse = await fetch(sessionUrl, {
+                const sessionResponse = await authFetch(sessionUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -1102,7 +1105,7 @@
                 
                 if (scenarioId) {
                     try {
-                        const scenarioResponse = await fetch(`/api/scenarios/${scenarioId}`);
+                        const scenarioResponse = await authFetch(`/api/scenarios/${scenarioId}`);
                         const scenario = await scenarioResponse.json();
                         if (scenario.introduction) {
                             introMessage = scenario.introduction;
@@ -1165,18 +1168,23 @@
                 let response;
                 if (currentCharacterId) {
                     // Update existing character
-                    response = await fetch(`/api/players/${currentCharacterId}`, {
+                    response = await authFetch(`/api/players/${currentCharacterId}`, {
                         method: 'PUT',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(characterData)
                     });
                 } else {
                     // Create new character
-                    response = await fetch('/api/players/', {
+                    response = await authFetch('/api/players/', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(characterData)
                     });
+                }
+
+                if (!response) {
+                    // authFetch returned null (redirected to login)
+                    return;
                 }
 
                 if (response.ok) {
@@ -1185,7 +1193,9 @@
                     alert('✅ Character saved successfully!');
                     window.location.reload();
                 } else {
-                    alert('❌ Error saving character.');
+                    const err = await response.json().catch(() => ({}));
+                    console.error('Error saving character:', response.status, err);
+                    alert('❌ Error saving character: ' + (err.detail || response.statusText));
                 }
             } catch (error) {
                 console.error('Error saving character:', error);
@@ -1204,7 +1214,7 @@
             }
 
             try {
-                const response = await fetch(`/api/players/${currentCharacterId}`, {
+                const response = await authFetch(`/api/players/${currentCharacterId}`, {
                     method: 'DELETE'
                 });
 
@@ -1305,7 +1315,7 @@
 
             try {
                 // Use streaming endpoint
-                const response = await fetch(`/api/chat/session/${currentSession.id}/message/stream`, {
+                const response = await authFetch(`/api/chat/session/${currentSession.id}/message/stream`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -1512,7 +1522,7 @@
                 const contentDiv = narratorDiv.querySelector('.message-content');
                 contentDiv.innerHTML = '<span class="typing-indicator">Thinking...</span>';
                 
-                const response = await fetch(`/api/chat/session/${currentSession.id}/messages/${playerMessageId}/resubmit?model=${currentModel || ''}`, {
+                const response = await authFetch(`/api/chat/session/${currentSession.id}/messages/${playerMessageId}/resubmit?model=${currentModel || ''}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' }
                 });
@@ -1549,7 +1559,7 @@
                 
                 if (lastPlayerMsg) {
                     const msgId = lastPlayerMsg.dataset.messageId;
-                    const response = await fetch(`/api/chat/session/${currentSession.id}/messages/${msgId}`, {
+                    const response = await authFetch(`/api/chat/session/${currentSession.id}/messages/${msgId}`, {
                         method: 'DELETE'
                     });
                     if (response.ok) {
@@ -1596,7 +1606,7 @@
             contentDiv.innerHTML = '<span class="typing-indicator">Thinking...</span>';
             
             // Resubmit with nudge context
-            fetch(`/api/chat/session/${currentSession.id}/messages/${playerMsgId}/resubmit?model=${currentModel || ''}`, {
+            authFetch(`/api/chat/session/${currentSession.id}/messages/${playerMsgId}/resubmit?model=${currentModel || ''}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ nudge: nudgeText })
@@ -1641,7 +1651,7 @@
         async function advanceTime(amount) {
             if (!currentSession) return;
             try {
-                const response = await fetch(`/api/chat/session/${currentSession.id}/time/advance`, {
+                const response = await authFetch(`/api/chat/session/${currentSession.id}/time/advance`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ amount })
@@ -1670,8 +1680,8 @@
             
             try {
                 const [charResp, globalResp] = await Promise.all([
-                    fetch(`/api/chat/session/${currentSession.id}/memories/characters`),
-                    fetch(`/api/chat/session/${currentSession.id}/memories/global`)
+                    authFetch(`/api/chat/session/${currentSession.id}/memories/characters`),
+                    authFetch(`/api/chat/session/${currentSession.id}/memories/global`)
                 ]);
                 
                 const charData = await charResp.json();
@@ -1711,6 +1721,15 @@
                 console.error('Error loading memories:', error);
                 content.innerHTML = '<p class="text-red-400">Error loading memories.</p>';
             }
+        }
+    </script>
+    <script src="/static/auth.js"></script>
+    <script>
+        // Auth check - redirect to login if not authenticated
+        if (!requireAuth()) {
+            // requireAuth handles redirect
+        } else {
+            renderUserDropdown('user-dropdown');
         }
     </script>
 </body>

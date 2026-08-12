@@ -1,6 +1,7 @@
 """MHA RP Chatbot - Authentication utilities"""
 from datetime import datetime, timedelta
 from typing import Optional
+import uuid
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 from fastapi import Depends, HTTPException, status
@@ -8,7 +9,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.database import get_db
-from app.models import User
+from app.models import User, TokenBlacklist
 from app.config import settings
 
 # Password hashing
@@ -18,7 +19,7 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
 # JWT settings
-SECRET_KEY = settings.secret_key or "dev-secret-key-change-in-production"
+SECRET_KEY = settings.secret_key
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24  # 24 hours
 
@@ -34,13 +35,18 @@ def get_password_hash(password: str) -> str:
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
-    """Create a JWT access token."""
+    """Create a JWT access token with a unique JTI (JWT ID)."""
     to_encode = data.copy()
     if expires_delta:
         expire = datetime.utcnow() + expires_delta
     else:
         expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    to_encode.update({"exp": expire})
+    
+    # Add unique JWT ID (JTI) for token revocation
+    to_encode.update({
+        "exp": expire,
+        "jti": str(uuid.uuid4())
+    })
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
@@ -58,10 +64,23 @@ async def get_current_user(
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         user_id: int = payload.get("sub")
+        jti: str = payload.get("jti")
         if user_id is None:
             raise credentials_exception
     except JWTError:
         raise credentials_exception
+
+    # Check if token is blacklisted
+    if jti:
+        result = await db.execute(
+            select(TokenBlacklist).where(TokenBlacklist.token_jti == jti)
+        )
+        if result.scalar_one_or_none() is not None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token has been revoked",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
 
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
@@ -69,19 +88,54 @@ async def get_current_user(
         raise credentials_exception
     if not user.is_active:
         raise HTTPException(status_code=400, detail="Inactive user")
+    if user.deleted_at is not None:
+        raise HTTPException(status_code=403, detail="User account has been deleted")
     return user
+
+
+async def revoke_token(token: str, user_id: int, db: AsyncSession) -> None:
+    """Revoke a JWT token by adding it to the blacklist."""
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        jti = payload.get("jti")
+        exp = payload.get("exp")
+        
+        if jti and exp:
+            blacklist_entry = TokenBlacklist(
+                token_jti=jti,
+                user_id=user_id,
+                token_type="access",
+                expires_at=datetime.fromtimestamp(exp)
+            )
+            db.add(blacklist_entry)
+            await db.commit()
+    except JWTError:
+        # Token is invalid, no need to blacklist
+        pass
 
 
 async def get_current_admin_user(
     current_user: User = Depends(get_current_user),
 ) -> User:
     """Get the current user, requiring admin role."""
-    if current_user.role != "admin":
+    if not is_admin(current_user):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin access required",
         )
     return current_user
+
+
+def is_admin(user: User) -> bool:
+    """Check if user has admin role (god permissions).
+    
+    Admin users have god permissions:
+    - Can view, create, edit, and delete any resource regardless of ownership
+    - Bypass all tier limits
+    - Can access admin-only endpoints
+    - Can manage other users
+    """
+    return user.role == "admin"
 
 
 # Tier limits configuration
@@ -130,9 +184,13 @@ async def check_tier_limit(
     resource_type: str,
 ) -> None:
     """Check if user has reached their tier limit for a resource.
-    Raises HTTPException 403 if limit reached."""
+    Raises HTTPException 403 if limit reached. Admins bypass all limits."""
     from sqlalchemy import select, func
     from app.models import Player, Scenario, Chatbot
+    
+    # Admins bypass tier limits (god permission)
+    if is_admin(user):
+        return
     
     limits = get_tier_limits(user.tier)
     
@@ -140,8 +198,11 @@ async def check_tier_limit(
         max_allowed = limits["max_chatbots"]
         if max_allowed == -1:  # unlimited
             return
-        # Count chatbots user has access to (all chatbots for now)
-        result = await db.execute(select(func.count(Chatbot.id)))
+        # Count chatbots user has access to (count sessions as proxy for chatbot usage)
+        from app.models import Session
+        result = await db.execute(
+            select(func.count(Session.chatbot_id.distinct())).where(Session.user_id == user.id)
+        )
         count = result.scalar() or 0
     elif resource_type == "character":
         max_allowed = limits["max_characters"]

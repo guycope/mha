@@ -1,6 +1,8 @@
 """MHA RP Chatbot - Configuration"""
 from pydantic_settings import BaseSettings
 from typing import Optional
+import secrets
+import warnings
 
 
 class Settings(BaseSettings):
@@ -23,7 +25,7 @@ class Settings(BaseSettings):
     # App
     app_host: str = "0.0.0.0"
     app_port: int = 8000
-    secret_key: str = "change-me-in-production"
+    secret_key: Optional[str] = None
 
     # Memory
     memory_top_k: int = 5  # Number of memories to retrieve per query
@@ -32,6 +34,20 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         extra = "ignore"
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        # Generate secure random secret if not provided
+        if not self.secret_key:
+            self.secret_key = secrets.token_urlsafe(64)
+            warnings.warn(
+                "SECURITY WARNING: No SECRET_KEY environment variable set. "
+                "Generated a random secret for this session. "
+                "All existing JWT tokens will be invalidated on restart. "
+                "Set SECRET_KEY in your .env file for production use.",
+                UserWarning,
+                stacklevel=2
+            )
 
 
 settings = Settings()

@@ -6,7 +6,7 @@ from typing import List
 from app.database import get_db
 from app.schemas import PlayerCreate, PlayerResponse
 from app.models import Player, User
-from app.auth import get_current_user, check_tier_limit
+from app.auth import get_current_user, check_tier_limit, is_admin
 
 router = APIRouter(prefix="/api/players", tags=["players"])
 
@@ -19,7 +19,7 @@ async def create_player(
 ):
     """Create a new player character."""
     # Ensure user_id matches current user (or admin can create for anyone)
-    if current_user.role != "admin" and player_data.user_id != current_user.id:
+    if not is_admin(current_user) and player_data.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Cannot create characters for other users")
     
     # Check tier limit
@@ -73,7 +73,7 @@ async def list_players(
 ):
     """List players for the current user (admin can see all)."""
     query = select(Player)
-    if current_user.role != "admin":
+    if not is_admin(current_user):
         query = query.where(Player.user_id == current_user.id)
     if chatbot_id is not None:
         query = query.where(Player.chatbot_id == chatbot_id)
@@ -118,7 +118,7 @@ async def get_player(
 ):
     """Get a player by ID."""
     query = select(Player).where(Player.id == player_id)
-    if current_user.role != "admin":
+    if not is_admin(current_user):
         query = query.where(Player.user_id == current_user.id)
     result = await db.execute(query)
     player = result.scalar_one_or_none()
@@ -136,7 +136,7 @@ async def update_player(
 ):
     """Update a player character."""
     query = select(Player).where(Player.id == player_id)
-    if current_user.role != "admin":
+    if not is_admin(current_user):
         query = query.where(Player.user_id == current_user.id)
     result = await db.execute(query)
     player = result.scalar_one_or_none()
@@ -178,7 +178,7 @@ async def set_default_player(
 ):
     """Set a player as the default character."""
     query = select(Player).where(Player.id == player_id)
-    if current_user.role != "admin":
+    if not is_admin(current_user):
         query = query.where(Player.user_id == current_user.id)
     result = await db.execute(query)
     player = result.scalar_one_or_none()
@@ -206,7 +206,7 @@ async def delete_player(
 ):
     """Delete a player character."""
     query = select(Player).where(Player.id == player_id)
-    if current_user.role != "admin":
+    if not is_admin(current_user):
         query = query.where(Player.user_id == current_user.id)
     result = await db.execute(query)
     player = result.scalar_one_or_none()

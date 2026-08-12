@@ -4,10 +4,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List
 from app.database import get_db
 from app.schemas import CharacterCreate, CharacterResponse
-from app.models import Character
+from app.models import Character, User
 from app.services import character_ai
 from sqlalchemy import select
 from pydantic import BaseModel
+from app.auth import get_current_user, is_admin
 
 router = APIRouter(prefix="/api/characters", tags=["characters"])
 
@@ -20,9 +21,13 @@ class DialogueRequest(BaseModel):
 @router.post("/", response_model=CharacterResponse)
 async def create_character(
     character_data: CharacterCreate,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Create a new NPC character."""
+    """Create a new NPC character. Only admins can create characters."""
+    if not is_admin(current_user):
+        raise HTTPException(status_code=403, detail="Only admins can create characters")
+    
     character = Character(
         chatbot_id=character_data.chatbot_id,
         name=character_data.name,
@@ -43,6 +48,7 @@ async def create_character(
 async def list_characters(
     active_only: bool = True,
     chatbot_id: int = None,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """List characters, optionally filtered by chatbot."""
@@ -58,6 +64,7 @@ async def list_characters(
 @router.get("/{character_name}", response_model=CharacterResponse)
 async def get_character(
     character_name: str,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Get a character by name."""
@@ -71,9 +78,14 @@ async def get_character(
 async def update_character(
     character_id: int,
     character_data: CharacterCreate,
+    current_user: User = Depends(get_current_user),
+    is_active: bool = None,
     db: AsyncSession = Depends(get_db),
 ):
-    """Update a character."""
+    """Update a character. Only admins can update characters."""
+    if not is_admin(current_user):
+        raise HTTPException(status_code=403, detail="Only admins can update characters")
+    
     result = await db.execute(
         select(Character).where(Character.id == character_id)
     )
@@ -88,6 +100,8 @@ async def update_character(
     character.personality = character_data.personality
     character.background = character_data.background
     character.speech_patterns = character_data.speech_patterns
+    if is_active is not None:
+        character.is_active = is_active
     
     await db.commit()
     await db.refresh(character)
@@ -98,6 +112,7 @@ async def update_character(
 async def get_character_dialogue(
     character_name: str,
     request: DialogueRequest,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Get dialogue from a specific character."""

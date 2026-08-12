@@ -1,18 +1,31 @@
-"""MHA RP Chatbot - Pydantic schemas"""
-from pydantic import BaseModel, Field, EmailStr
+"""MHA RP Chatbot - Pydantic schemas with validation"""
+from pydantic import BaseModel, Field, EmailStr, validator
 from typing import Optional, List, Dict, Any
 from datetime import datetime
+import re
 
 
 # User schemas
 class UserCreate(BaseModel):
-    email: str
-    username: str
-    password: str
+    email: EmailStr
+    username: str = Field(..., min_length=3, max_length=50, pattern=r'^[a-zA-Z0-9_-]+$')
+    password: str = Field(..., min_length=8, max_length=100)
+    
+    @validator('password')
+    def validate_password_strength(cls, v):
+        if not re.search(r'[A-Z]', v):
+            raise ValueError('Password must contain at least one uppercase letter')
+        if not re.search(r'[a-z]', v):
+            raise ValueError('Password must contain at least one lowercase letter')
+        if not re.search(r'\d', v):
+            raise ValueError('Password must contain at least one digit')
+        if not re.search(r'[!@#$%^&*(),.?":{}|<>]', v):
+            raise ValueError('Password must contain at least one special character')
+        return v
 
 
 class UserLogin(BaseModel):
-    email: str
+    email: EmailStr
     password: str
 
 
@@ -31,12 +44,39 @@ class UserResponse(BaseModel):
 
 
 class UserUpdate(BaseModel):
-    email: Optional[str] = None
-    username: Optional[str] = None
-    password: Optional[str] = None
+    email: Optional[EmailStr] = None
+    username: Optional[str] = Field(None, min_length=3, max_length=50, pattern=r'^[a-zA-Z0-9_-]+$')
+    password: Optional[str] = Field(None, min_length=8, max_length=100)
     role: Optional[str] = None
     tier: Optional[str] = None
     is_active: Optional[bool] = None
+    
+    @validator('role')
+    def validate_role(cls, v):
+        if v is not None and v not in ['user', 'admin']:
+            raise ValueError('Role must be either "user" or "admin"')
+        return v
+    
+    @validator('tier')
+    def validate_tier(cls, v):
+        valid_tiers = ['free_basic', 'free_premium', 'paid_tier1', 'paid_tier2', 'paid_tier3']
+        if v is not None and v not in valid_tiers:
+            raise ValueError(f'Tier must be one of: {", ".join(valid_tiers)}')
+        return v
+    
+    @validator('password')
+    def validate_password_strength(cls, v):
+        if v is None:
+            return v
+        if not re.search(r'[A-Z]', v):
+            raise ValueError('Password must contain at least one uppercase letter')
+        if not re.search(r'[a-z]', v):
+            raise ValueError('Password must contain at least one lowercase letter')
+        if not re.search(r'\d', v):
+            raise ValueError('Password must contain at least one digit')
+        if not re.search(r'[!@#$%^&*(),.?":{}|<>]', v):
+            raise ValueError('Password must contain at least one special character')
+        return v
 
 
 class TokenResponse(BaseModel):
@@ -47,10 +87,16 @@ class TokenResponse(BaseModel):
 
 # Global Settings schemas
 class GlobalSettingsUpdate(BaseModel):
-    general_prompt: Optional[str] = None
-    content_guidelines_sfw: Optional[str] = None
-    content_guidelines_nsfw: Optional[str] = None
+    general_prompt: Optional[str] = Field(None, max_length=10000)
+    content_guidelines_sfw: Optional[str] = Field(None, max_length=10000)
+    content_guidelines_nsfw: Optional[str] = Field(None, max_length=10000)
     content_mode: Optional[str] = "sfw"
+    
+    @validator('content_mode')
+    def validate_content_mode(cls, v):
+        if v not in ['sfw', 'nsfw']:
+            raise ValueError('Content mode must be either "sfw" or "nsfw"')
+        return v
 
 
 class GlobalSettingsResponse(BaseModel):
@@ -67,11 +113,11 @@ class GlobalSettingsResponse(BaseModel):
 
 # Chatbot schemas
 class ChatbotCreate(BaseModel):
-    name: str
-    description: Optional[str] = None
-    icon: Optional[str] = "🤖"
-    theme_color: Optional[str] = "#667eea"
-    system_prompt: Optional[str] = None
+    name: str = Field(..., min_length=1, max_length=200)
+    description: Optional[str] = Field(None, max_length=2000)
+    icon: Optional[str] = Field("🤖", max_length=100)
+    theme_color: Optional[str] = Field("#667eea", max_length=50, pattern=r'^#[0-9A-Fa-f]{6}$')
+    system_prompt: Optional[str] = Field(None, max_length=10000)
 
 
 class ChatbotResponse(ChatbotCreate):
@@ -86,8 +132,8 @@ class ChatbotResponse(ChatbotCreate):
 
 # Prompt schemas
 class PromptCreate(BaseModel):
-    name: str
-    content: str
+    name: str = Field(..., min_length=1, max_length=100)
+    content: str = Field(..., min_length=1, max_length=50000)
 
 
 class PromptResponse(BaseModel):
@@ -106,17 +152,17 @@ class PromptResponse(BaseModel):
 class PlayerCreate(BaseModel):
     user_id: int
     chatbot_id: int
-    name: str
-    hero_name: Optional[str] = None
-    quirk: Optional[str] = None
-    quirk_description: Optional[str] = None
-    quirk_positives: Optional[str] = None
-    quirk_negatives: Optional[str] = None
-    age: Optional[int] = None
-    gender: Optional[str] = None
-    national_origin: Optional[str] = None
-    appearance: Optional[str] = None
-    background: Optional[str] = None
+    name: str = Field(..., min_length=1, max_length=100)
+    hero_name: Optional[str] = Field(None, max_length=100)
+    quirk: Optional[str] = Field(None, max_length=200)
+    quirk_description: Optional[str] = Field(None, max_length=2000)
+    quirk_positives: Optional[str] = Field(None, max_length=2000)
+    quirk_negatives: Optional[str] = Field(None, max_length=2000)
+    age: Optional[int] = Field(None, ge=1, le=999)
+    gender: Optional[str] = Field(None, max_length=50)
+    national_origin: Optional[str] = Field(None, max_length=100)
+    appearance: Optional[str] = Field(None, max_length=5000)
+    background: Optional[str] = Field(None, max_length=10000)
     is_default: Optional[bool] = False
 
 
@@ -137,7 +183,7 @@ class SessionCreate(BaseModel):
     chatbot_id: int
     player_id: int
     scenario_id: Optional[int] = None
-    title: Optional[str] = "New Adventure"
+    title: Optional[str] = Field("New Adventure", max_length=200)
 
 
 class SessionResponse(BaseModel):
@@ -161,8 +207,15 @@ class SessionResponse(BaseModel):
 
 # Message schemas
 class MessageCreate(BaseModel):
-    content: str
+    content: str = Field(..., min_length=1, max_length=10000)
     action_type: Optional[str] = "speak"  # speak, act, think, ooc
+    
+    @validator('action_type')
+    def validate_action_type(cls, v):
+        valid_types = ['speak', 'act', 'think', 'ooc']
+        if v not in valid_types:
+            raise ValueError(f'Action type must be one of: {", ".join(valid_types)}')
+        return v
 
 
 class MessageResponse(BaseModel):
@@ -179,10 +232,17 @@ class MessageResponse(BaseModel):
 
 # Chat schemas
 class ChatRequest(BaseModel):
-    message: str
+    message: str = Field(..., min_length=1, max_length=10000)
     action_type: str = "speak"  # speak, act, think, ooc, examine
-    model: Optional[str] = None  # Optional model override
-    nudge: Optional[str] = None  # Clarification text for nudge/resubmit
+    model: Optional[str] = Field(None, max_length=200)  # Optional model override
+    nudge: Optional[str] = Field(None, max_length=2000)  # Clarification text for nudge/resubmit
+    
+    @validator('action_type')
+    def validate_action_type(cls, v):
+        valid_types = ['speak', 'act', 'think', 'ooc', 'examine']
+        if v not in valid_types:
+            raise ValueError(f'Action type must be one of: {", ".join(valid_types)}')
+        return v
 
 
 class ChatResponse(BaseModel):
@@ -196,12 +256,12 @@ class ChatResponse(BaseModel):
 # Character schemas
 class CharacterCreate(BaseModel):
     chatbot_id: int
-    name: str
-    hero_name: Optional[str] = None
-    quirk: Optional[str] = None
-    personality: Optional[str] = None
-    background: Optional[str] = None
-    speech_patterns: Optional[str] = None
+    name: str = Field(..., min_length=1, max_length=100)
+    hero_name: Optional[str] = Field(None, max_length=100)
+    quirk: Optional[str] = Field(None, max_length=200)
+    personality: Optional[str] = Field(None, max_length=5000)
+    background: Optional[str] = Field(None, max_length=10000)
+    speech_patterns: Optional[str] = Field(None, max_length=5000)
 
 
 class CharacterResponse(CharacterCreate):
@@ -217,16 +277,23 @@ class CharacterResponse(CharacterCreate):
 class ScenarioCreate(BaseModel):
     user_id: int
     chatbot_id: int
-    name: str
-    description: Optional[str] = None
-    introduction: Optional[str] = None
-    location: Optional[str] = None
+    name: str = Field(..., min_length=1, max_length=200)
+    description: Optional[str] = Field(None, max_length=5000)
+    introduction: Optional[str] = Field(None, max_length=10000)
+    location: Optional[str] = Field(None, max_length=200)
     initial_state: Optional[Dict[str, Any]] = {}
     active_characters: Optional[List[str]] = []
     character_pool: Optional[str] = "dynamic"  # "dynamic" (all from DB), "all", "ua_students", "pro_heroes", "villains", "custom"
-    custom_character_list: Optional[str] = None
-    max_characters: Optional[int] = 0  # 0 = no limit
+    custom_character_list: Optional[str] = Field(None, max_length=5000)
+    max_characters: Optional[int] = Field(0, ge=0, le=100)  # 0 = no limit
     is_default: Optional[bool] = False
+    
+    @validator('character_pool')
+    def validate_character_pool(cls, v):
+        valid_pools = ['dynamic', 'all', 'ua_students', 'pro_heroes', 'villains', 'custom']
+        if v not in valid_pools:
+            raise ValueError(f'Character pool must be one of: {", ".join(valid_pools)}')
+        return v
 
 
 class ScenarioResponse(ScenarioCreate):
@@ -243,8 +310,15 @@ class MessageActionRequest(BaseModel):
     """Request to re-submit, edit, or delete a message and get a new response."""
     action: str  # "resubmit", "edit", "delete"
     message_id: int
-    new_content: Optional[str] = None  # For edit action
-    model: Optional[str] = None  # Optional model override
+    new_content: Optional[str] = Field(None, min_length=1, max_length=10000)  # For edit action
+    model: Optional[str] = Field(None, max_length=200)  # Optional model override
+    
+    @validator('action')
+    def validate_action(cls, v):
+        valid_actions = ['resubmit', 'edit', 'delete']
+        if v not in valid_actions:
+            raise ValueError(f'Action must be one of: {", ".join(valid_actions)}')
+        return v
 
 
 # Character Memory schemas

@@ -154,6 +154,7 @@
         </div>
     </div>
 
+    <script src="/static/auth.js"></script>
     <script>
         let allCharacters = [];
         let currentCharacterId = null;
@@ -187,7 +188,7 @@
 
         async function loadCharacters() {
             try {
-                const response = await fetch('/api/characters/');
+                const response = await authFetch('/api/characters/');
                 allCharacters = await response.json();
                 
                 document.getElementById('loading').classList.add('hidden');
@@ -332,20 +333,31 @@
             if (!character) return;
             
             try {
-                const response = await fetch(`/api/characters/${currentCharacterId}`, {
+                // Build payload matching CharacterCreate schema
+                const payload = {
+                    chatbot_id: character.chatbot_id,
+                    name: character.name,
+                    hero_name: character.hero_name,
+                    quirk: character.quirk,
+                    personality: character.personality,
+                    background: character.background,
+                    speech_patterns: character.speech_patterns,
+                };
+                
+                const newActive = !character.is_active;
+                const response = await authFetch(`/api/characters/${currentCharacterId}?is_active=${newActive}`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        ...character,
-                        is_active: !character.is_active
-                    })
+                    body: JSON.stringify(payload)
                 });
                 
                 if (response.ok) {
                     await loadCharacters();
                     closeModal();
                 } else {
-                    alert('Error updating character');
+                    const err = await response.json().catch(() => ({}));
+                    console.error('Error updating character:', response.status, err);
+                    alert('Error updating character: ' + (err.detail || response.statusText));
                 }
             } catch (error) {
                 console.error('Error updating character:', error);

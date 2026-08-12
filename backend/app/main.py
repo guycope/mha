@@ -2,10 +2,13 @@
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.database import init_db
 from app.routers import chat, players, characters, models, prompts, scenarios, wiki, chatbots, settings, auth, users
 from app.services.seed_data import seed_initial_data
+from app.rate_limiter import limiter, rate_limit_exceeded_handler
+from app.csrf_protection import CSRFProtectionMiddleware
 import os
 
 
@@ -23,6 +26,25 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+# Add CORS middleware for cross-origin requests
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000", "http://localhost:8000", "http://127.0.0.1:8000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Add CSRF protection middleware
+app.add_middleware(
+    CSRFProtectionMiddleware,
+    allowed_origins=["http://localhost:3000", "http://localhost:8000", "http://127.0.0.1:8000"]
+)
+
+# Add rate limiter
+app.state.limiter = limiter
+app.add_exception_handler(429, rate_limit_exceeded_handler)
 
 # Include routers
 app.include_router(chat.router)

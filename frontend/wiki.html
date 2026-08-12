@@ -205,6 +205,7 @@
         </div>
     </div>
 
+    <script src="/static/auth.js"></script>
     <script>
         function showImportStatus(message) {
             document.getElementById('import-status').classList.remove('hidden');
@@ -241,7 +242,7 @@
             
             try {
                 // Call the backend API
-                const response = await fetch('/api/wiki/import/fandom', {
+                const response = await authFetch('/api/wiki/import/fandom', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' }
                 });
@@ -280,7 +281,7 @@
             try {
                 addLog('Fetching page content...', 'info');
                 
-                const response = await fetch('/api/wiki/import', {
+                const response = await authFetch('/api/wiki/import', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -332,7 +333,7 @@
             }
             
             try {
-                const response = await fetch('/api/characters/', {
+                const response = await authFetch('/api/characters/', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -395,7 +396,7 @@
                     }
                     
                     try {
-                        const response = await fetch('/api/characters/', {
+                        const response = await authFetch('/api/characters/', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify(char)

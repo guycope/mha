@@ -7,13 +7,16 @@ from app.database import get_db
 from app.models import Chatbot, Prompt, User
 from app.schemas import ChatbotCreate, ChatbotResponse, PromptCreate, PromptResponse
 from app.services.seed_data import MHA_PROMPTS
-from app.auth import get_current_user, check_tier_limit
+from app.auth import get_current_user, check_tier_limit, is_admin
 
 router = APIRouter(prefix="/api/chatbots", tags=["chatbots"])
 
 
 @router.get("/", response_model=List[ChatbotResponse])
-async def list_chatbots(db: AsyncSession = Depends(get_db)):
+async def list_chatbots(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """List all available chatbots."""
     result = await db.execute(
         select(Chatbot).where(Chatbot.is_active == True).order_by(Chatbot.name)
@@ -22,7 +25,11 @@ async def list_chatbots(db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/{chatbot_id}", response_model=ChatbotResponse)
-async def get_chatbot(chatbot_id: int, db: AsyncSession = Depends(get_db)):
+async def get_chatbot(
+    chatbot_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """Get a specific chatbot."""
     result = await db.execute(
         select(Chatbot).where(Chatbot.id == chatbot_id)
@@ -40,7 +47,7 @@ async def create_chatbot(
     db: AsyncSession = Depends(get_db),
 ):
     """Create a new chatbot."""
-    # Check tier limit
+    # Check tier limit (admins bypass)
     await check_tier_limit(db, current_user, "chatbot")
     
     new_chatbot = Chatbot(
@@ -69,9 +76,14 @@ async def create_chatbot(
 
 @router.put("/{chatbot_id}", response_model=ChatbotResponse)
 async def update_chatbot(
-    chatbot_id: int, chatbot: ChatbotCreate, db: AsyncSession = Depends(get_db)
+    chatbot_id: int,
+    chatbot: ChatbotCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
-    """Update a chatbot."""
+    """Update a chatbot. Only admins can update chatbots."""
+    if not is_admin(current_user):
+        raise HTTPException(status_code=403, detail="Only admins can update chatbots")
     result = await db.execute(
         select(Chatbot).where(Chatbot.id == chatbot_id)
     )
@@ -90,8 +102,14 @@ async def update_chatbot(
 
 
 @router.delete("/{chatbot_id}")
-async def delete_chatbot(chatbot_id: int, db: AsyncSession = Depends(get_db)):
-    """Delete a chatbot and all associated data."""
+async def delete_chatbot(
+    chatbot_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete a chatbot and all associated data. Only admins can delete chatbots."""
+    if not is_admin(current_user):
+        raise HTTPException(status_code=403, detail="Only admins can delete chatbots")
     result = await db.execute(
         select(Chatbot).where(Chatbot.id == chatbot_id)
     )
@@ -106,7 +124,11 @@ async def delete_chatbot(chatbot_id: int, db: AsyncSession = Depends(get_db)):
 
 # Prompt endpoints scoped to chatbot
 @router.get("/{chatbot_id}/prompts")
-async def get_chatbot_prompts(chatbot_id: int, db: AsyncSession = Depends(get_db)):
+async def get_chatbot_prompts(
+    chatbot_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """Get all prompts for a specific chatbot."""
     result = await db.execute(
         select(Prompt).where(Prompt.chatbot_id == chatbot_id)
@@ -120,6 +142,7 @@ async def update_chatbot_prompt(
     chatbot_id: int,
     prompt_name: str,
     prompt_data: PromptCreate,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Update a specific prompt for a chatbot."""
@@ -145,7 +168,11 @@ async def update_chatbot_prompt(
 
 
 @router.post("/{chatbot_id}/prompts/reset")
-async def reset_chatbot_prompts(chatbot_id: int, db: AsyncSession = Depends(get_db)):
+async def reset_chatbot_prompts(
+    chatbot_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """Reset all prompts for a chatbot to defaults."""
     # Delete existing prompts
     result = await db.execute(

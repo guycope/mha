@@ -28,6 +28,11 @@ class User(Base):
     role = Column(String(20), default="user")  # "admin" or "user"
     tier = Column(String(30), default="free_basic")  # free_basic, free_premium, paid_tier1, paid_tier2, paid_tier3
     is_active = Column(Boolean, default=True)
+    email_verified = Column(Boolean, default=False)  # Email verification status
+    deleted_at = Column(DateTime, nullable=True)  # Soft delete timestamp
+    # 2FA fields
+    two_factor_enabled = Column(Boolean, default=False)  # Whether 2FA is enabled
+    two_factor_secret = Column(String(32), nullable=True)  # TOTP secret key
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -223,3 +228,53 @@ class GlobalFact(Base):
     importance = Column(Float, default=0.7)
     in_universe_time = Column(String(50))
     created_at = Column(DateTime, server_default=func.now())
+
+
+class EmailVerificationToken(Base):
+    """Email verification tokens for new user registrations."""
+    __tablename__ = "email_verification_tokens"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    token = Column(String(255), unique=True, nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=False)
+    used = Column(Boolean, default=False)
+    created_at = Column(DateTime, server_default=func.now())
+
+
+class PasswordResetToken(Base):
+    """Password reset tokens for forgotten password recovery."""
+    __tablename__ = "password_reset_tokens"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    token = Column(String(255), unique=True, nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=False)
+    used = Column(Boolean, default=False)
+    created_at = Column(DateTime, server_default=func.now())
+
+
+class AuditLog(Base):
+    """Audit log for tracking admin actions and security events."""
+    __tablename__ = "audit_logs"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)  # Nullable for system events
+    action = Column(String(100), nullable=False)  # e.g., "user_created", "user_deleted", "role_changed"
+    target_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)  # User affected by the action
+    details = Column(JSON, default=dict)  # Additional context about the action
+    ip_address = Column(String(45))  # IPv4 or IPv6 address
+    user_agent = Column(String(500))  # Browser/client info
+    created_at = Column(DateTime, server_default=func.now(), index=True)
+
+
+class TokenBlacklist(Base):
+    """Blacklisted JWT tokens that have been revoked."""
+    __tablename__ = "token_blacklist"
+
+    id = Column(Integer, primary_key=True)
+    token_jti = Column(String(255), unique=True, nullable=False, index=True)  # JWT ID (jti claim)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    token_type = Column(String(10), default="access")  # "access" or "refresh"
+    revoked_at = Column(DateTime, server_default=func.now())
+    expires_at = Column(DateTime, nullable=False)  # When the token would have expired
