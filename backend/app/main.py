@@ -5,7 +5,7 @@ from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.database import init_db
-from app.routers import chat, players, characters, models, prompts, scenarios, wiki, chatbots, settings, auth, users
+from app.routers import chat, players, characters, models, prompts, scenarios, wiki, chatbots, settings, auth, users, usage
 from app.services.seed_data import seed_initial_data
 from app.rate_limiter import limiter, rate_limit_exceeded_handler
 from app.csrf_protection import CSRFProtectionMiddleware
@@ -58,6 +58,7 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(scenarios.router)
 app.include_router(wiki.router)
+app.include_router(usage.router)
 
 
 # Serve frontend

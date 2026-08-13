@@ -10,6 +10,8 @@ An AI-powered roleplaying chatbot set in the My Hero Academia universe with exce
 - **Dynamic World**: World state evolves based on player actions and consequences
 - **Character AI**: NPCs with distinct personalities, speech patterns, and memory of interactions
 - **Player Agency**: Your choices matter - actions have consequences that shape the story
+- **Character Selector**: Easily switch between multiple characters with one click
+- **Token Tracking**: Monitor LLM usage and costs per user, session, and model
 - **Containerized**: Docker Compose setup for easy deployment
 - **Modern UI**: Tailwind CSS with responsive design
 
@@ -77,6 +79,22 @@ An AI-powered roleplaying chatbot set in the My Hero Academia universe with exce
 - **💬 Speak**: Dialogue with characters
 - **🎭 Act**: Physical actions and decisions
 - **💭 Think**: Internal thoughts (narrator knows, characters don't)
+
+### Character Selector
+
+The chat interface includes a character selector that makes it easy to manage multiple characters:
+
+- **View All Characters**: See all your created characters in a dropdown
+- **Quick Switch**: Change characters with one click (creates a new session)
+- **Default Character**: Your default character is marked with a ⭐ star
+- **Character Info**: See character name and quirk at a glance
+- **Create New**: Quickly create a new character without leaving the chat
+
+To switch characters:
+1. Click the character dropdown in the chat interface
+2. Select a different character
+3. Confirm the switch (this starts a new session)
+4. Begin your adventure with the new character!
 
 ### Memory System
 

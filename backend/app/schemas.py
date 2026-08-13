@@ -150,7 +150,7 @@ class PromptResponse(BaseModel):
 
 # Player schemas
 class PlayerCreate(BaseModel):
-    user_id: int
+    user_id: Optional[int] = None  # Will be set from authenticated user if not provided
     chatbot_id: int
     name: str = Field(..., min_length=1, max_length=100)
     hero_name: Optional[str] = Field(None, max_length=100)
@@ -179,7 +179,7 @@ class PlayerResponse(PlayerCreate):
 
 # Session schemas
 class SessionCreate(BaseModel):
-    user_id: int
+    user_id: Optional[int] = None  # Will be set from authenticated user if not provided
     chatbot_id: int
     player_id: int
     scenario_id: Optional[int] = None
@@ -275,7 +275,7 @@ class CharacterResponse(CharacterCreate):
 
 # Scenario schemas
 class ScenarioCreate(BaseModel):
-    user_id: int
+    user_id: Optional[int] = None  # Will be set from authenticated user if not provided
     chatbot_id: int
     name: str = Field(..., min_length=1, max_length=200)
     description: Optional[str] = Field(None, max_length=5000)

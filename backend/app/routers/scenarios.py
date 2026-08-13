@@ -18,8 +18,11 @@ async def create_scenario(
     db: AsyncSession = Depends(get_db),
 ):
     """Create a new scenario."""
-    # Ensure user_id matches current user
-    if not is_admin(current_user) and scenario_data.user_id != current_user.id:
+    # Set user_id from authenticated user if not provided
+    user_id = scenario_data.user_id if scenario_data.user_id is not None else current_user.id
+    
+    # Ensure user_id matches current user (or admin can create for anyone)
+    if not is_admin(current_user) and user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Cannot create scenarios for other users")
     
     # Check tier limit
@@ -29,12 +32,12 @@ async def create_scenario(
     if scenario_data.is_default:
         await db.execute(
             update(Scenario)
-            .where(Scenario.user_id == scenario_data.user_id, Scenario.chatbot_id == scenario_data.chatbot_id)
+            .where(Scenario.user_id == user_id, Scenario.chatbot_id == scenario_data.chatbot_id)
             .values(is_default=False)
         )
     
     scenario = Scenario(
-        user_id=scenario_data.user_id,
+        user_id=user_id,
         chatbot_id=scenario_data.chatbot_id,
         name=scenario_data.name,
         description=scenario_data.description,

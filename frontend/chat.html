@@ -363,6 +363,20 @@
                 </div>
             </div>
 
+            <!-- Character Selector -->
+            <div class="bg-gray-800 rounded-lg p-4 mb-4 shadow-xl">
+                <div class="flex items-center gap-4">
+                    <label for="character-select" class="text-sm font-medium text-gray-300">Character:</label>
+                    <select id="character-select" class="flex-1 px-4 py-2 bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400 text-white" onchange="switchCharacter()">
+                        <option value="">Loading characters...</option>
+                    </select>
+                    <button onclick="toggleSection('setup-section')" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-700 rounded-lg text-sm font-semibold transition-colors">
+                        🦸 Create New
+                    </button>
+                </div>
+                <div id="character-info" class="text-sm text-gray-400 mt-2"></div>
+            </div>
+
             <!-- World State -->
             <div id="world-state" class="bg-gray-800 rounded-lg p-4 mb-4 shadow-xl">
                 <div class="flex justify-between items-center mb-2">
@@ -440,6 +454,7 @@
         </div>
     </div>
 
+    <script src="/static/auth.js"></script>
     <script>
         let currentSession = null;
         let currentPlayer = null;
@@ -516,8 +531,162 @@
                 if (defaultId) {
                     selector.value = defaultId;
                 }
+                
+                // Also populate the chat character selector
+                await loadChatCharacterSelector(characters);
             } catch (error) {
                 console.error('Error loading characters:', error);
+            }
+        }
+
+        // Load characters into the chat character selector
+        async function loadChatCharacterSelector(characters = null) {
+            try {
+                if (!characters) {
+                    const url = chatbotId ? `/api/players/?chatbot_id=${chatbotId}` : '/api/players/';
+                    const response = await authFetch(url);
+                    characters = await response.json();
+                }
+                
+                const select = document.getElementById('character-select');
+                if (!select) return;
+                
+                select.innerHTML = '';
+                let defaultId = null;
+                
+                characters.forEach(char => {
+                    const option = document.createElement('option');
+                    option.value = char.id;
+                    option.textContent = `${char.hero_name || char.name}${char.is_default ? ' ⭐' : ''}`;
+                    select.appendChild(option);
+                    if (char.is_default) defaultId = char.id;
+                });
+                
+                // Auto-select current character or default
+                if (currentCharacterId) {
+                    select.value = currentCharacterId;
+                } else if (defaultId) {
+                    select.value = defaultId;
+                }
+                
+                // Update character info display
+                updateCharacterInfo();
+            } catch (error) {
+                console.error('Error loading chat character selector:', error);
+            }
+        }
+
+        // Update character info display
+        function updateCharacterInfo() {
+            const select = document.getElementById('character-select');
+            const infoDiv = document.getElementById('character-info');
+            if (!select || !infoDiv) return;
+            
+            const characterId = select.value;
+            if (!characterId) {
+                infoDiv.textContent = 'No character selected';
+                return;
+            }
+            
+            // Fetch character details
+            authFetch(`/api/players/${characterId}`)
+                .then(response => response.json())
+                .then(char => {
+                    const quirkInfo = char.quirk ? ` | Quirk: ${char.quirk}` : '';
+                    infoDiv.textContent = `${char.hero_name || char.name}${quirkInfo}`;
+                })
+                .catch(error => {
+                    console.error('Error loading character info:', error);
+                    infoDiv.textContent = 'Error loading character info';
+                });
+        }
+
+        // Switch to a different character
+        async function switchCharacter() {
+            const select = document.getElementById('character-select');
+            const newCharacterId = select.value;
+            
+            if (!newCharacterId || newCharacterId === currentCharacterId) {
+                return;
+            }
+            
+            if (currentSession) {
+                if (!confirm('Switching characters will start a new session. Continue?')) {
+                    // Revert selection
+                    select.value = currentCharacterId;
+                    return;
+                }
+            }
+            
+            currentCharacterId = newCharacterId;
+            updateCharacterInfo();
+            
+            // Start a new session with the new character
+            if (currentSession) {
+                // Clear current session
+                localStorage.removeItem(`session_${chatbotId}`);
+                currentSession = null;
+                document.getElementById('messages').innerHTML = '';
+            }
+            
+            // Create new session with selected character
+            await startAdventureWithCharacter(newCharacterId);
+        }
+
+        // Start adventure with a specific character
+        async function startAdventureWithCharacter(characterId) {
+            try {
+                // Get scenario if selected
+                const scenarioId = document.getElementById('scenario-selector')?.value || null;
+                
+                // Create session
+                const sessionUrl = scenarioId 
+                    ? `/api/chat/session?scenario_id=${scenarioId}`
+                    : '/api/chat/session';
+                
+                const sessionResponse = await authFetch(sessionUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chatbot_id: chatbotId,
+                        player_id: characterId,
+                        title: 'New Adventure'
+                    })
+                });
+                
+                if (!sessionResponse.ok) {
+                    throw new Error('Failed to create session');
+                }
+                
+                currentSession = await sessionResponse.json();
+                localStorage.setItem(`session_${chatbotId}`, JSON.stringify(currentSession));
+                
+                // Switch to chat view
+                document.getElementById('adventure-action').classList.add('hidden');
+                document.getElementById('chat-section').classList.remove('hidden');
+                
+                // Load character selector for chat
+                await loadChatCharacterSelector();
+                
+                // Get scenario introduction if available
+                let introMessage = 'Welcome to your adventure! What would you like to do?';
+                
+                if (scenarioId) {
+                    try {
+                        const scenarioResponse = await authFetch(`/api/scenarios/${scenarioId}`);
+                        const scenario = await scenarioResponse.json();
+                        if (scenario.introduction) {
+                            introMessage = scenario.introduction;
+                        }
+                    } catch (e) {
+                        console.error('Error loading scenario:', e);
+                    }
+                }
+                
+                addMessage('narrator', introMessage);
+            } catch (error) {
+                console.error('Error starting adventure:', error);
+                alert('Error starting adventure. Please try again.');
             }
         }
 
@@ -700,6 +869,7 @@
             
             const session = JSON.parse(savedSession);
             currentSession = session;
+            currentCharacterId = session.player_id;
             
             // Load message history
             try {
@@ -709,6 +879,9 @@
                 // Switch to chat view
                 document.getElementById('adventure-action').classList.add('hidden');
                 document.getElementById('chat-section').classList.remove('hidden');
+                
+                // Load character selector for chat
+                await loadChatCharacterSelector();
                 
                 // Render messages
                 const messagesDiv = document.getElementById('messages');
@@ -744,23 +917,21 @@
 
         async function resetChat() {
             if (!currentSession) return;
-            if (!confirm('Reset the chat to the initial scenario? All messages will be deleted.')) return;
+            if (!confirm('Reset the chat? This will delete the current session and return to adventure selection.')) return;
             
             try {
                 const response = await authFetch(`/api/chat/session/${currentSession.id}/reset`, {
                     method: 'POST'
                 });
                 if (response.ok) {
-                    const data = await response.json();
-                    // Clear messages and show the new intro
+                    // Clear session and return to adventure selection (like start fresh)
+                    localStorage.removeItem(`session_${chatbotId}`);
+                    currentSession = null;
+                    currentCharacterId = null;
                     document.getElementById('messages').innerHTML = '';
-                    if (data.introduction) {
-                        addMessage('narrator', data.introduction);
-                    }
-                    // Reset world state display
-                    if (data.world_state_update) {
-                        updateWorldState(data.world_state_update);
-                    }
+                    document.getElementById('chat-section').classList.add('hidden');
+                    document.getElementById('adventure-action').classList.remove('hidden');
+                    updateAdventureButton();
                 } else {
                     alert('Error resetting chat.');
                 }
@@ -1119,6 +1290,9 @@
                 document.getElementById('setup-section').classList.add('hidden');
                 document.getElementById('adventure-action').classList.add('hidden');
                 document.getElementById('chat-section').classList.remove('hidden');
+
+                // Load character selector for chat
+                await loadChatCharacterSelector();
 
                 // Add welcome message
                 addMessage('narrator', introMessage);
@@ -1723,7 +1897,6 @@
             }
         }
     </script>
-    <script src="/static/auth.js"></script>
     <script>
         // Auth check - redirect to login if not authenticated
         if (!requireAuth()) {

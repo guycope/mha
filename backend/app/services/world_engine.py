@@ -184,6 +184,10 @@ class WorldEngine:
             model=model,
             action_type=action_type,
             chatbot_prompts=chatbot_prompts,
+            db=db,
+            user_id=session.user_id if session else None,
+            session_id=session_id,
+            chatbot_id=chatbot_id,
         )
 
         # Extract memories from the exchange (character observations + global facts)

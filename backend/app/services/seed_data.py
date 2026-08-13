@@ -203,9 +203,10 @@ async def seed_initial_data():
             admin_user = User(
                 email="admin@example.com",
                 username="admin",
-                password_hash=get_password_hash("admin123"),
+                password_hash=get_password_hash("admin"),
                 role="admin",
                 tier="paid_tier3",
+                email_verified=True,  # Auto-verify admin email for dev
             )
             session.add(admin_user)
             await session.commit()

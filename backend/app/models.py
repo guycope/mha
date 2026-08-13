@@ -278,3 +278,20 @@ class TokenBlacklist(Base):
     token_type = Column(String(10), default="access")  # "access" or "refresh"
     revoked_at = Column(DateTime, server_default=func.now())
     expires_at = Column(DateTime, nullable=False)  # When the token would have expired
+
+
+class TokenUsage(Base):
+    """Track LLM token usage per user, session, and model."""
+    __tablename__ = "token_usage"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    session_id = Column(Integer, ForeignKey("sessions.id"), nullable=True, index=True)
+    chatbot_id = Column(Integer, ForeignKey("chatbots.id"), nullable=True)
+    model = Column(String(200), nullable=False, index=True)
+    prompt_tokens = Column(Integer, default=0)
+    completion_tokens = Column(Integer, default=0)
+    total_tokens = Column(Integer, default=0)
+    cost_usd = Column(Float, default=0.0)  # Estimated cost in USD
+    action_type = Column(String(50))  # narration, memory_extraction, embedding, etc.
+    created_at = Column(DateTime, server_default=func.now(), index=True)

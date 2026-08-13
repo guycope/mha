@@ -42,6 +42,10 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     else:
         expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     
+    # Convert user_id to string for JWT sub claim
+    if "sub" in to_encode and isinstance(to_encode["sub"], int):
+        to_encode["sub"] = str(to_encode["sub"])
+    
     # Add unique JWT ID (JTI) for token revocation
     to_encode.update({
         "exp": expire,
@@ -63,11 +67,16 @@ async def get_current_user(
     )
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        user_id: int = payload.get("sub")
+        user_id_str: str = payload.get("sub")
         jti: str = payload.get("jti")
+        if user_id_str is None:
+            raise credentials_exception
+        # Convert string back to integer
+        user_id = int(user_id_str)
         if user_id is None:
             raise credentials_exception
-    except JWTError:
+    except JWTError as e:
+        print(f"DEBUG: JWTError: {e}")
         raise credentials_exception
 
     # Check if token is blacklisted

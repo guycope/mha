@@ -3,9 +3,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List, Optional
+from datetime import datetime
 from app.database import get_db
 from app.schemas import ChatRequest, ChatResponse, MessageResponse, SessionCreate, SessionResponse, TimeAdvanceRequest
-from app.models import Session, Message, Player, CharacterMemory, User, Scenario
+from app.models import Session, Message, Player, CharacterMemory, User, Scenario, GlobalFact
 from app.services import world_engine, memory_service, llm_service
 from app.auth import get_current_user, is_admin
 from app.rate_limiter import limiter, CHAT_RATE_LIMIT
@@ -22,12 +23,15 @@ async def create_session(
     db: AsyncSession = Depends(get_db),
 ):
     """Create a new RP session for a player. Enforces one session per (user, chatbot, character, scenario) combo."""
+    # Set user_id from authenticated user if not provided
+    user_id = session_data.user_id if session_data.user_id is not None else current_user.id
+    
     # Ensure user_id matches current user (admins can create for any user)
-    if not is_admin(current_user) and session_data.user_id != current_user.id:
+    if not is_admin(current_user) and user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Cannot create sessions for other users")
     
     # Verify player exists and belongs to user (admins bypass ownership check)
-    player_owner_id = session_data.user_id if is_admin(current_user) else current_user.id
+    player_owner_id = user_id if is_admin(current_user) else current_user.id
     result = await db.execute(
         select(Player).where(Player.id == session_data.player_id, Player.user_id == player_owner_id)
     )
@@ -37,7 +41,7 @@ async def create_session(
     
     # Check if a session already exists for this combo
     existing_query = select(Session).where(
-        Session.user_id == session_data.user_id,
+        Session.user_id == user_id,
         Session.chatbot_id == session_data.chatbot_id,
         Session.player_id == session_data.player_id,
     )
@@ -73,13 +77,14 @@ async def create_session(
         world_state.update(scenario.initial_state)
     
     session = Session(
-        user_id=session_data.user_id,
+        user_id=user_id,
         chatbot_id=session_data.chatbot_id,
         player_id=session_data.player_id,
         scenario_id=session_data.scenario_id,
         title=session_data.title or (scenario.name if scenario else "New Adventure"),
         current_location=scenario.location if scenario else None,
         world_state=world_state,
+        in_universe_time=datetime.utcnow().isoformat(),
     )
     db.add(session)
     await db.commit()
@@ -522,3 +527,31 @@ async def edit_and_resubmit_message(
         world_state_update=result.get("world_state_update"),
         memory_stored=result["memory_stored"],
     )
+
+
+@router.post("/session/{session_id}/reset")
+async def reset_session(
+    session_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Reset a session by deleting it entirely. Frontend will handle returning to adventure selection."""
+    # Verify session belongs to user
+    query = select(Session).where(Session.id == session_id)
+    if not is_admin(current_user):
+        query = query.where(Session.user_id == current_user.id)
+    result = await db.execute(query)
+    session = result.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    # Delete global facts for this session first (no cascade defined)
+    await db.execute(
+        sql_delete(GlobalFact).where(GlobalFact.session_id == session_id)
+    )
+    
+    # Delete the entire session (cascades to messages and memories)
+    await db.delete(session)
+    await db.commit()
+    
+    return {"detail": "Session deleted. Start a new adventure!"}

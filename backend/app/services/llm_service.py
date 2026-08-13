@@ -6,6 +6,8 @@ import json
 import asyncio
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 import os
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.services.token_tracking_service import track_token_usage
 
 # Enable verbose logging for debugging
 # litellm.set_verbose = True
@@ -66,6 +68,11 @@ class LLMService:
         response_format: Optional[Dict] = None,
         model: Optional[str] = None,
         stream: bool = False,
+        db: Optional[AsyncSession] = None,
+        user_id: Optional[int] = None,
+        session_id: Optional[int] = None,
+        chatbot_id: Optional[int] = None,
+        action_type: Optional[str] = None,
     ):
         """Send a chat completion request to the configured LLM with retry logic."""
         # Use provided model or default
@@ -96,6 +103,23 @@ class LLMService:
             else:
                 response = await litellm.acompletion(**kwargs)
                 content = response.choices[0].message.content
+                
+                # Track token usage if db and user_id are provided
+                if db and user_id and hasattr(response, 'usage') and response.usage:
+                    try:
+                        await track_token_usage(
+                            db=db,
+                            user_id=user_id,
+                            model=model_to_use,
+                            prompt_tokens=response.usage.prompt_tokens or 0,
+                            completion_tokens=response.usage.completion_tokens or 0,
+                            session_id=session_id,
+                            chatbot_id=chatbot_id,
+                            action_type=action_type,
+                        )
+                    except Exception as e:
+                        # Don't fail the request if tracking fails
+                        print(f"Warning: Failed to track token usage: {e}")
                 
                 # Handle None or empty responses - return empty string instead of raising
                 if content is None:
@@ -147,6 +171,10 @@ class LLMService:
         model: Optional[str] = None,
         action_type: str = "speak",
         chatbot_prompts: Optional[Dict[str, str]] = None,
+        db: Optional[AsyncSession] = None,
+        user_id: Optional[int] = None,
+        session_id: Optional[int] = None,
+        chatbot_id: Optional[int] = None,
     ) -> str:
         """Generate narrator response to player action."""
         # Use chatbot-specific prompts if provided, otherwise fall back to defaults
@@ -192,7 +220,17 @@ class LLMService:
             "content": f"{action_prefix} {player_action}"
         })
 
-        return await self.chat(messages, temperature=0.85, max_tokens=1500, model=model)
+        return await self.chat(
+            messages, 
+            temperature=0.85, 
+            max_tokens=1500, 
+            model=model,
+            db=db,
+            user_id=user_id,
+            session_id=session_id,
+            chatbot_id=chatbot_id,
+            action_type="narration",
+        )
 
     async def generate_narration_stream(
         self,

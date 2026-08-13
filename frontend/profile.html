@@ -80,6 +80,40 @@
                 </div>
             </div>
         </div>
+
+        <!-- Token Usage Stats -->
+        <div class="bg-gray-800 rounded-lg p-6 shadow-xl mt-6 fade-in">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-semibold">Token Usage (Last 30 Days)</h3>
+                <select id="usage-period" onchange="loadTokenUsage()" class="px-3 py-1 bg-gray-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                    <option value="7">Last 7 days</option>
+                    <option value="30" selected>Last 30 days</option>
+                    <option value="90">Last 90 days</option>
+                </select>
+            </div>
+            <div id="token-usage-stats" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                <div class="text-center">
+                    <div class="text-2xl font-bold text-blue-400" id="stat-total-tokens">-</div>
+                    <div class="text-xs text-gray-400">Total Tokens</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-2xl font-bold text-green-400" id="stat-total-cost">-</div>
+                    <div class="text-xs text-gray-400">Estimated Cost</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-2xl font-bold text-purple-400" id="stat-total-calls">-</div>
+                    <div class="text-xs text-gray-400">API Calls</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-2xl font-bold text-yellow-400" id="stat-avg-tokens">-</div>
+                    <div class="text-xs text-gray-400">Avg Tokens/Call</div>
+                </div>
+            </div>
+            <div id="model-breakdown" class="border-t border-gray-700 pt-4">
+                <h4 class="text-sm font-semibold mb-2 text-gray-300">Usage by Model</h4>
+                <div id="model-list" class="space-y-2"></div>
+            </div>
+        </div>
     </div>
 
     <script src="/static/auth.js"></script>
@@ -114,6 +148,47 @@
             document.getElementById('edit-username').value = user.username;
             document.getElementById('edit-email').value = user.email;
         }
+
+        // Load token usage stats
+        async function loadTokenUsage() {
+            const days = document.getElementById('usage-period').value;
+            try {
+                const response = await authFetch(`/api/usage/me?days=${days}`);
+                if (response && response.ok) {
+                    const data = await response.json();
+                    
+                    // Update summary stats
+                    document.getElementById('stat-total-tokens').textContent = data.totals.total_tokens.toLocaleString();
+                    document.getElementById('stat-total-cost').textContent = '$' + data.totals.total_cost.toFixed(4);
+                    document.getElementById('stat-total-calls').textContent = data.totals.total_calls.toLocaleString();
+                    
+                    const avgTokens = data.totals.total_calls > 0 
+                        ? Math.round(data.totals.total_tokens / data.totals.total_calls) 
+                        : 0;
+                    document.getElementById('stat-avg-tokens').textContent = avgTokens.toLocaleString();
+                    
+                    // Update model breakdown
+                    const modelList = document.getElementById('model-list');
+                    if (data.by_model && data.by_model.length > 0) {
+                        modelList.innerHTML = data.by_model.map(m => `
+                            <div class="flex justify-between items-center text-sm">
+                                <span class="text-gray-300 truncate flex-1">${m.model}</span>
+                                <span class="text-blue-400 ml-2">${m.tokens.toLocaleString()} tokens</span>
+                                <span class="text-green-400 ml-2">$${m.cost.toFixed(4)}</span>
+                                <span class="text-purple-400 ml-2">${m.calls} calls</span>
+                            </div>
+                        `).join('');
+                    } else {
+                        modelList.innerHTML = '<p class="text-gray-500 text-sm">No usage data for this period</p>';
+                    }
+                }
+            } catch (error) {
+                console.error('Error loading token usage:', error);
+            }
+        }
+        
+        // Load token usage on page load
+        loadTokenUsage();
 
         async function saveProfile() {
             const username = document.getElementById('edit-username').value.trim();

@@ -18,8 +18,11 @@ async def create_player(
     db: AsyncSession = Depends(get_db),
 ):
     """Create a new player character."""
+    # Set user_id from authenticated user if not provided
+    user_id = player_data.user_id if player_data.user_id is not None else current_user.id
+    
     # Ensure user_id matches current user (or admin can create for anyone)
-    if not is_admin(current_user) and player_data.user_id != current_user.id:
+    if not is_admin(current_user) and user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Cannot create characters for other users")
     
     # Check tier limit
@@ -29,12 +32,12 @@ async def create_player(
     if player_data.is_default:
         await db.execute(
             update(Player)
-            .where(Player.user_id == player_data.user_id, Player.chatbot_id == player_data.chatbot_id)
+            .where(Player.user_id == user_id, Player.chatbot_id == player_data.chatbot_id)
             .values(is_default=False)
         )
     
     player = Player(
-        user_id=player_data.user_id,
+        user_id=user_id,
         chatbot_id=player_data.chatbot_id,
         name=player_data.name,
         hero_name=player_data.hero_name,
