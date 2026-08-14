@@ -126,6 +126,34 @@ async def get_session(
     return session
 
 
+@router.put("/session/{session_id}/difficulty")
+async def update_session_difficulty(
+    session_id: int,
+    difficulty_level: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Update the difficulty level for a session (1-10 scale)."""
+    # Verify session belongs to user
+    query = select(Session).where(Session.id == session_id)
+    if not is_admin(current_user):
+        query = query.where(Session.user_id == current_user.id)
+    result = await db.execute(query)
+    session = result.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    # Validate difficulty level
+    if difficulty_level < 1 or difficulty_level > 10:
+        raise HTTPException(status_code=400, detail="Difficulty level must be between 1 and 10")
+    
+    session.difficulty_level = difficulty_level
+    await db.commit()
+    await db.refresh(session)
+    
+    return {"detail": "Difficulty level updated", "difficulty_level": difficulty_level}
+
+
 @router.post("/session/{session_id}/message", response_model=ChatResponse)
 @limiter.limit(CHAT_RATE_LIMIT)
 async def send_message(

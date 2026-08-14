@@ -184,6 +184,7 @@ class SessionCreate(BaseModel):
     player_id: int
     scenario_id: Optional[int] = None
     title: Optional[str] = Field("New Adventure", max_length=200)
+    difficulty_level: Optional[int] = Field(5, ge=1, le=10)  # 1-10 scale, default 5 (Normal)
 
 
 class SessionResponse(BaseModel):
@@ -198,10 +199,10 @@ class SessionResponse(BaseModel):
     world_state: Dict[str, Any] = {}
     in_universe_time: Optional[str] = None
     active_quests: List[str] = []
+    difficulty_level: int = 5
     created_at: datetime
 
     class Config:
-        from_attributes = True
         from_attributes = True
 
 

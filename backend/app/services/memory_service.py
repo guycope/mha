@@ -394,12 +394,21 @@ class MemoryService:
                 response_format={"type": "json_object"},
             )
 
+            # Check if response is empty or None
+            if not response or response.strip() == "":
+                print("Warning: Memory extraction returned empty response")
+                return {"character_observations": {}, "global_facts": [], "time_advance": None}
+
             result = json.loads(response)
             return {
                 "character_observations": result.get("character_observations", {}),
                 "global_facts": result.get("global_facts", []),
                 "time_advance": result.get("time_advance"),
             }
+        except json.JSONDecodeError as e:
+            print(f"Error extracting memories: Invalid JSON response - {e}")
+            print(f"Response was: {response[:200] if response else 'None'}")
+            return {"character_observations": {}, "global_facts": [], "time_advance": None}
         except Exception as e:
             print(f"Error extracting memories: {e}")
             return {"character_observations": {}, "global_facts": [], "time_advance": None}

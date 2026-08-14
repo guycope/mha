@@ -148,6 +148,7 @@ class WorldEngine:
         context["character_memories"] = character_memories
         context["global_facts"] = global_facts
         context["characters_present"] = characters_present
+        context["difficulty_level"] = session.difficulty_level if session else 5  # Add difficulty level
 
         # Get relevant memories - increase limit for better context
         memories = await memory_service.search_memories(
@@ -187,6 +188,7 @@ class WorldEngine:
                 "world_state": context["world_state"],
                 "recent_messages": recent_messages,
                 "conversation_summary": conversation_summary,  # Add summary for long sessions
+                "difficulty_level": context["difficulty_level"],  # Pass difficulty level
             },
             memories=memories,
             model=model,

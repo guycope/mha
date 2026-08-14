@@ -189,6 +189,22 @@ class LLMService:
         if action_instruction and action_instruction != system_prompt:
             full_system += f"\n\n--- Action-Specific Instructions ({action_type}) ---\n{action_instruction}"
         
+        # Add difficulty level instructions
+        difficulty_level = context.get("difficulty_level", 5)
+        difficulty_instructions = {
+            1: "\n\nDIFFICULTY: VERY EASY (1/10) - The world is extremely forgiving. Challenges are minimal, enemies are weak, and success is almost guaranteed. Focus on exploration and story rather than combat or obstacles.",
+            2: "\n\nDIFFICULTY: EASY (2/10) - The world is forgiving. Challenges are manageable, enemies are relatively weak, and the player has a significant advantage. Success is likely with basic effort.",
+            3: "\n\nDIFFICULTY: BELOW NORMAL (3/10) - The world is slightly forgiving. Challenges are present but manageable. The player has a moderate advantage. Success requires some effort but is still likely.",
+            4: "\n\nDIFFICULTY: SLIGHTLY EASY (4/10) - The world is slightly easy. Challenges are present and require attention. The player has a slight advantage. Success requires moderate effort.",
+            5: "\n\nDIFFICULTY: NORMAL (5/10) - The world is balanced. Challenges are fair and require appropriate effort. The player has neither advantage nor disadvantage. Success requires skill and strategy.",
+            6: "\n\nDIFFICULTY: SLIGHTLY HARD (6/10) - The world is slightly challenging. Challenges are tougher and require careful planning. The player has a slight disadvantage. Success requires significant effort and good decisions.",
+            7: "\n\nDIFFICULTY: HARD (7/10) - The world is challenging. Enemies are stronger, obstacles are more difficult, and mistakes have serious consequences. The player has a moderate disadvantage. Success requires excellent strategy and careful planning.",
+            8: "\n\nDIFFICULTY: VERY HARD (8/10) - The world is very challenging. Challenges are severe, enemies are much stronger, and mistakes can be devastating. The player has a significant disadvantage. Success requires perfect execution and strategic thinking.",
+            9: "\n\nDIFFICULTY: EXTREME (9/10) - The world is extremely hostile. Challenges are brutal, enemies are vastly superior, and even small mistakes can be catastrophic. The player has a major disadvantage. Success requires near-perfect play and exceptional strategy.",
+            10: "\n\nDIFFICULTY: NIGHTMARE (10/10) - The world is relentlessly hostile. Challenges are overwhelming, enemies are vastly more powerful, and survival is uncertain. The player has a massive disadvantage. Success requires flawless execution, perfect strategy, and possibly some luck. Every decision matters critically."
+        }
+        full_system += difficulty_instructions.get(difficulty_level, difficulty_instructions[5])
+        
         messages = [{"role": "system", "content": full_system}]
 
         # Add relevant memories
@@ -230,7 +246,7 @@ class LLMService:
         return await self.chat(
             messages, 
             temperature=0.85, 
-            max_tokens=1500, 
+            max_tokens=4095, 
             model=model,
             db=db,
             user_id=user_id,
@@ -261,6 +277,22 @@ class LLMService:
         full_system = system_prompt
         if action_instruction and action_instruction != system_prompt:
             full_system += f"\n\n--- Action-Specific Instructions ({action_type}) ---\n{action_instruction}"
+        
+        # Add difficulty level instructions
+        difficulty_level = context.get("difficulty_level", 5)
+        difficulty_instructions = {
+            1: "\n\nDIFFICULTY: VERY EASY (1/10) - The world is extremely forgiving. Challenges are minimal, enemies are weak, and success is almost guaranteed. Focus on exploration and story rather than combat or obstacles.",
+            2: "\n\nDIFFICULTY: EASY (2/10) - The world is forgiving. Challenges are manageable, enemies are relatively weak, and the player has a significant advantage. Success is likely with basic effort.",
+            3: "\n\nDIFFICULTY: BELOW NORMAL (3/10) - The world is slightly forgiving. Challenges are present but manageable. The player has a moderate advantage. Success requires some effort but is still likely.",
+            4: "\n\nDIFFICULTY: SLIGHTLY EASY (4/10) - The world is slightly easy. Challenges are present and require attention. The player has a slight advantage. Success requires moderate effort.",
+            5: "\n\nDIFFICULTY: NORMAL (5/10) - The world is balanced. Challenges are fair and require appropriate effort. The player has neither advantage nor disadvantage. Success requires skill and strategy.",
+            6: "\n\nDIFFICULTY: SLIGHTLY HARD (6/10) - The world is slightly challenging. Challenges are tougher and require careful planning. The player has a slight disadvantage. Success requires significant effort and good decisions.",
+            7: "\n\nDIFFICULTY: HARD (7/10) - The world is challenging. Enemies are stronger, obstacles are more difficult, and mistakes have serious consequences. The player has a moderate disadvantage. Success requires excellent strategy and careful planning.",
+            8: "\n\nDIFFICULTY: VERY HARD (8/10) - The world is very challenging. Challenges are severe, enemies are much stronger, and mistakes can be devastating. The player has a significant disadvantage. Success requires perfect execution and strategic thinking.",
+            9: "\n\nDIFFICULTY: EXTREME (9/10) - The world is extremely hostile. Challenges are brutal, enemies are vastly superior, and even small mistakes can be catastrophic. The player has a major disadvantage. Success requires near-perfect play and exceptional strategy.",
+            10: "\n\nDIFFICULTY: NIGHTMARE (10/10) - The world is relentlessly hostile. Challenges are overwhelming, enemies are vastly more powerful, and survival is uncertain. The player has a massive disadvantage. Success requires flawless execution, perfect strategy, and possibly some luck. Every decision matters critically."
+        }
+        full_system += difficulty_instructions.get(difficulty_level, difficulty_instructions[5])
         
         messages = [{"role": "system", "content": full_system}]
 
@@ -301,7 +333,7 @@ class LLMService:
         })
 
         # Get streaming response
-        response = await self.chat(messages, temperature=0.85, max_tokens=1500, model=model, stream=True)
+        response = await self.chat(messages, temperature=0.85, max_tokens=4095, model=model, stream=True)
         
         # Yield chunks
         async for chunk in response:

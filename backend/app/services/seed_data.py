@@ -23,6 +23,16 @@ CRITICAL RULES:
 - ONLY describe NPC reactions, environmental changes, and consequences
 - End your response by waiting for the player's next action
 
+CRITICAL TIME CONTROL RULES:
+- Describe ONLY the current moment/scene
+- NEVER skip ahead in time (no "later that day", "the next morning", etc.)
+- NEVER combine multiple time periods into one response
+- NEVER use time markers like "Morning:", "Afternoon:", "Evening:" in your response
+- NEVER use phrases like "Later:", "Next:", "Then:" to jump forward in time
+- End your response at the current moment and wait for the player's next action
+- If the player wants to advance time, they must explicitly say so
+- Each response should cover only ONE scene/moment, not multiple
+
 Respond as the narrator, describing what happens next. Be vivid and engaging.""",
 
     "content_guidelines_sfw": """CONTENT GUIDELINES (SFW):
@@ -53,6 +63,14 @@ Your role is to:
 - Create dynamic storytelling where player choices matter
 - Reference MHA locations, organizations, and lore accurately
 
+CRITICAL TIME RULES:
+- Describe ONLY the current moment/scene
+- NEVER skip ahead in time (no "later that day", "the next morning", etc.)
+- NEVER combine multiple time periods into one response
+- NEVER use time markers like "Morning:", "Afternoon:", "Evening:" in your response
+- End your response at the current moment and wait for the player's next action
+- If the player wants to advance time, they must explicitly say so
+
 Current context:
 {context}
 
@@ -82,6 +100,14 @@ Describe results with MHA flavor:
 - Hero society reactions
 - Villain threat levels
 - Advance the story based on the action taken
+
+CRITICAL TIME RULES:
+- Describe ONLY the immediate results of this specific action
+- NEVER skip ahead to later events or time periods
+- NEVER combine multiple scenes (e.g., "Morning: ... | Afternoon: ...")
+- NEVER use time markers like "Later:", "Next:", "Then:" to jump forward
+- Stop your response at the immediate consequence and wait for player input
+- Let the player decide when to advance time or take the next action
 
 NEVER act for the player character.
 

@@ -122,6 +122,7 @@ class Session(Base):
     in_universe_time = Column(String(50))  # ISO datetime string for in-universe time tracking
     active_quests = Column(JSON, default=list)
     completed_quests = Column(JSON, default=list)
+    difficulty_level = Column(Integer, default=5)  # 1-10 scale: 1=Very Easy, 5=Normal, 10=Extreme
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 

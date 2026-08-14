@@ -393,6 +393,21 @@
                         <span id="in-universe-time" class="text-yellow-400 font-semibold">--</span>
                     </div>
                 </div>
+                <!-- Difficulty Slider -->
+                <div class="mb-3">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-sm text-gray-400">Difficulty:</span>
+                        <span id="difficulty-label" class="text-sm font-semibold text-yellow-400">Normal (5/10)</span>
+                    </div>
+                    <input type="range" id="difficulty-slider" min="1" max="10" value="5" 
+                           class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-yellow-400"
+                           onchange="updateDifficulty(this.value)">
+                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                        <span>Very Easy</span>
+                        <span>Normal</span>
+                        <span>Nightmare</span>
+                    </div>
+                </div>
                 <!-- Time Advance Buttons -->
                 <div class="flex gap-1 mt-2 flex-wrap">
                     <span class="text-xs text-gray-500 self-center mr-1">Advance:</span>
@@ -661,6 +676,9 @@
                 currentSession = await sessionResponse.json();
                 localStorage.setItem(`session_${chatbotId}`, JSON.stringify(currentSession));
                 
+                // Initialize difficulty slider
+                updateDifficultyLabel(currentSession.difficulty_level || 5);
+                
                 // Switch to chat view
                 document.getElementById('adventure-action').classList.add('hidden');
                 document.getElementById('chat-section').classList.remove('hidden');
@@ -870,6 +888,9 @@
             const session = JSON.parse(savedSession);
             currentSession = session;
             currentCharacterId = session.player_id;
+            
+            // Initialize difficulty slider
+            updateDifficultyLabel(session.difficulty_level || 5);
             
             // Load message history
             try {
@@ -1270,6 +1291,9 @@
 
                 // Save session to localStorage for resume
                 localStorage.setItem(`session_${chatbotId}`, JSON.stringify(currentSession));
+
+                // Initialize difficulty slider
+                updateDifficultyLabel(currentSession.difficulty_level || 5);
 
                 // Get scenario introduction if available
                 let introMessage = `Welcome to U.A. High, ${heroName}! You've just been accepted into the hero course. The journey to becoming the greatest hero begins now...`;
@@ -1837,6 +1861,41 @@
             } catch (error) {
                 console.error('Error advancing time:', error);
             }
+        }
+
+        async function updateDifficulty(level) {
+            if (!currentSession) return;
+            try {
+                const response = await authFetch(`/api/chat/session/${currentSession.id}/difficulty`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ difficulty_level: parseInt(level) })
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    currentSession.difficulty_level = data.difficulty_level;
+                    updateDifficultyLabel(data.difficulty_level);
+                }
+            } catch (error) {
+                console.error('Error updating difficulty:', error);
+            }
+        }
+
+        function updateDifficultyLabel(level) {
+            const labels = {
+                1: 'Very Easy (1/10)',
+                2: 'Easy (2/10)',
+                3: 'Below Normal (3/10)',
+                4: 'Slightly Easy (4/10)',
+                5: 'Normal (5/10)',
+                6: 'Slightly Hard (6/10)',
+                7: 'Hard (7/10)',
+                8: 'Very Hard (8/10)',
+                9: 'Extreme (9/10)',
+                10: 'Nightmare (10/10)'
+            };
+            document.getElementById('difficulty-label').textContent = labels[level] || 'Normal (5/10)';
+            document.getElementById('difficulty-slider').value = level;
         }
 
         function toggleMemoryInspector() {
