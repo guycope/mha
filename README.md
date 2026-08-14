@@ -5,6 +5,7 @@ An AI-powered roleplaying chatbot set in the My Hero Academia universe with exce
 ## Features
 
 - **Multi-LLM Support**: Works with OpenAI, Anthropic, Ollama, Groq, OpenRouter, and more via LiteLLM
+- **Dynamic Model Management**: Admins can add, edit, and manage custom OpenRouter models through the web interface
 - **Free Embeddings**: NVIDIA Nemotron 3 Embed 1B via OpenRouter (no extra cost!)
 - **Long-Term Memory**: Semantic search with Qdrant vector database + structured storage in PostgreSQL
 - **Dynamic World**: World state evolves based on player actions and consequences
@@ -104,6 +105,36 @@ The chatbot automatically:
 - Tracks character relationships and world state
 - Maintains continuity across sessions
 
+### Model Management (Admin Only)
+
+Administrators can dynamically manage available LLM models through the web interface:
+
+**Accessing Model Management:**
+1. Log in as an admin user
+2. Navigate to `/admin`
+3. Click "🤖 Manage Models" in the header
+
+**Adding a New Model:**
+1. Fill in the model details:
+   - **Model ID**: Full OpenRouter identifier (e.g., `openrouter/google/gemini-pro`)
+   - **Display Name**: User-friendly name shown in the UI
+   - **Provider**: Model provider (e.g., Google, OpenAI, Anthropic)
+   - **Description**: Optional description of the model's capabilities
+   - **Free Model**: Check if this is a free-tier model
+2. Click "Add Model"
+3. The model immediately appears in the chat model selector for all users
+
+**Managing Existing Models:**
+- **Enable/Disable**: Toggle models active without deleting them
+- **Edit**: Update model details anytime
+- **Delete**: Remove models completely
+
+**Benefits:**
+- No code changes required to add new models
+- Instant availability across all chat sessions
+- Centralized model management
+- Track which models are free vs. paid
+
 ## Configuration
 
 ### LLM Models
@@ -164,6 +195,13 @@ EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
 
 ### Memory
 - `POST /api/chat/session/{id}/memory/search?query=...` - Search memories
+
+### Models (Admin Only)
+- `GET /api/models/` - List all available models (hardcoded + custom)
+- `GET /api/models/custom` - List custom models only
+- `POST /api/models/custom` - Create a new custom model
+- `PUT /api/models/custom/{id}` - Update a custom model
+- `DELETE /api/models/custom/{id}` - Delete a custom model
 
 ## Development
 

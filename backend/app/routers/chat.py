@@ -555,3 +555,80 @@ async def reset_session(
     await db.commit()
     
     return {"detail": "Session deleted. Start a new adventure!"}
+
+
+@router.get("/session/{session_id}/memories/characters")
+async def get_character_memories(
+    session_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Get character memories for a session."""
+    # Verify session belongs to user
+    query = select(Session).where(Session.id == session_id)
+    if not is_admin(current_user):
+        query = query.where(Session.user_id == current_user.id)
+    result = await db.execute(query)
+    session = result.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    # Get all character memories for this session
+    result = await db.execute(
+        select(CharacterMemory)
+        .where(CharacterMemory.session_id == session_id)
+        .order_by(CharacterMemory.created_at.desc())
+    )
+    memories = result.scalars().all()
+    
+    # Group by character name
+    char_memories = {}
+    for mem in memories:
+        if mem.character_name not in char_memories:
+            char_memories[mem.character_name] = []
+        char_memories[mem.character_name].append({
+            "content": mem.content,
+            "importance": mem.importance,
+            "in_universe_time": mem.in_universe_time,
+            "memory_type": mem.memory_type,
+            "created_at": mem.created_at.isoformat() if mem.created_at else None
+        })
+    
+    return char_memories
+
+
+@router.get("/session/{session_id}/memories/global")
+async def get_global_memories(
+    session_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Get global facts/memories for a session."""
+    # Verify session belongs to user
+    query = select(Session).where(Session.id == session_id)
+    if not is_admin(current_user):
+        query = query.where(Session.user_id == current_user.id)
+    result = await db.execute(query)
+    session = result.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    # Get all global facts for this session
+    result = await db.execute(
+        select(GlobalFact)
+        .where(GlobalFact.session_id == session_id)
+        .order_by(GlobalFact.created_at.desc())
+    )
+    facts = result.scalars().all()
+    
+    return {
+        "global_facts": [
+            {
+                "content": fact.content,
+                "importance": fact.importance,
+                "in_universe_time": fact.in_universe_time,
+                "created_at": fact.created_at.isoformat() if fact.created_at else None
+            }
+            for fact in facts
+        ]
+    }

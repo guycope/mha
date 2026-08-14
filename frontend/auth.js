@@ -93,6 +93,7 @@ function renderUserDropdown(containerId) {
                 </div>
                 <a href="/profile" class="block px-4 py-2 text-sm text-gray-300 hover:bg-gray-700">Profile</a>
                 ${user.role === 'admin' ? '<a href="/admin" class="block px-4 py-2 text-sm text-gray-300 hover:bg-gray-700">Admin Panel</a>' : ''}
+                ${user.role === 'admin' ? '<a href="/models" class="block px-4 py-2 text-sm text-gray-300 hover:bg-gray-700">🤖 Manage Models</a>' : ''}
                 <button onclick="logout()" class="w-full text-left px-4 py-2 text-sm text-red-400 hover:bg-gray-700">Logout</button>
             </div>
         </div>

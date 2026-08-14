@@ -1,5 +1,5 @@
 """MHA RP Chatbot - Database models"""
-from sqlalchemy import Column, Integer, String, Text, DateTime, Float, Boolean, ForeignKey, JSON
+from sqlalchemy import Column, Integer, String, Text, DateTime, Float, Boolean, ForeignKey, JSON, UniqueConstraint
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -77,6 +77,9 @@ class Prompt(Base):
 
 class Player(Base):
     __tablename__ = "players"
+    __table_args__ = (
+        UniqueConstraint('user_id', 'hero_name', name='uq_user_hero_name'),
+    )
 
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
@@ -295,3 +298,19 @@ class TokenUsage(Base):
     cost_usd = Column(Float, default=0.0)  # Estimated cost in USD
     action_type = Column(String(50))  # narration, memory_extraction, embedding, etc.
     created_at = Column(DateTime, server_default=func.now(), index=True)
+
+
+class CustomModel(Base):
+    """Custom OpenRouter models added by admins."""
+    __tablename__ = "custom_models"
+
+    id = Column(Integer, primary_key=True)
+    model_id = Column(String(200), unique=True, nullable=False, index=True)  # e.g., "openrouter/google/gemini-pro"
+    name = Column(String(200), nullable=False)
+    provider = Column(String(100), nullable=False)
+    description = Column(Text)
+    is_free = Column(Boolean, default=False)
+    is_active = Column(Boolean, default=True)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())

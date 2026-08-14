@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Model Management - MHA RP Chatbot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .hero-title { font-family: 'Bangers', cursive; letter-spacing: 2px; }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <div class="flex justify-between items-center mb-4">
+                <a href="/admin" class="text-gray-400 hover:text-white transition-colors text-sm">&larr; Back to Admin</a>
+                <div id="user-dropdown"></div>
+            </div>
+            <h1 class="hero-title text-5xl text-yellow-400 mb-2">MODEL MANAGEMENT</h1>
+            <p class="text-gray-400">Manage OpenRouter models available in the chatbot</p>
+        </header>
+
+        <!-- Add Model Form -->
+        <div class="bg-gray-800 rounded-lg p-6 mb-6 shadow-xl">
+            <h2 class="text-2xl font-bold text-yellow-400 mb-4">Add New Model</h2>
+            <form id="add-model-form" class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">Model ID *</label>
+                        <input type="text" id="model-id" required 
+                               placeholder="openrouter/google/gemini-pro"
+                               class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                        <p class="text-xs text-gray-500 mt-1">Full OpenRouter model identifier</p>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">Display Name *</label>
+                        <input type="text" id="model-name" required 
+                               placeholder="Gemini Pro"
+                               class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">Provider *</label>
+                        <input type="text" id="model-provider" required 
+                               placeholder="Google"
+                               class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">Free Model</label>
+                        <div class="flex items-center h-10">
+                            <input type="checkbox" id="model-free" 
+                                   class="w-5 h-5 text-yellow-400 bg-gray-700 border-gray-600 rounded focus:ring-yellow-400">
+                            <label for="model-free" class="ml-2 text-sm text-gray-300">This is a free model</label>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-2">Description</label>
+                    <textarea id="model-description" rows="3" 
+                              placeholder="Describe the model's capabilities and best use cases..."
+                              class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-400"></textarea>
+                </div>
+                <div class="flex gap-3">
+                    <button type="submit" 
+                            class="px-6 py-2 bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold rounded-lg transition-colors">
+                        Add Model
+                    </button>
+                    <button type="button" onclick="clearForm()" 
+                            class="px-6 py-2 bg-gray-600 hover:bg-gray-700 text-white font-bold rounded-lg transition-colors">
+                        Clear
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Custom Models List -->
+        <div class="bg-gray-800 rounded-lg p-6 shadow-xl">
+            <h2 class="text-2xl font-bold text-yellow-400 mb-4">Custom Models</h2>
+            <div id="models-list" class="space-y-3">
+                <p class="text-gray-500">Loading models...</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/auth.js"></script>
+    <script>
+        // Check authentication and admin access
+        if (!requireAuth()) {
+            window.location.href = '/login';
+        }
+
+        const user = getCurrentUser();
+        if (!user || user.role !== 'admin') {
+            alert('Admin access required');
+            window.location.href = '/';
+        }
+
+        renderUserDropdown('user-dropdown');
+
+        // Load custom models
+        async function loadModels() {
+            try {
+                const response = await authFetch('/api/models/custom');
+                if (!response.ok) {
+                    throw new Error('Failed to load models');
+                }
+                const models = await response.json();
+                displayModels(models);
+            } catch (error) {
+                console.error('Error loading models:', error);
+                document.getElementById('models-list').innerHTML = 
+                    '<p class="text-red-400">Error loading models</p>';
+            }
+        }
+
+        // Display models in the list
+        function displayModels(models) {
+            const container = document.getElementById('models-list');
+            
+            if (models.length === 0) {
+                container.innerHTML = '<p class="text-gray-500">No custom models added yet</p>';
+                return;
+            }
+
+            container.innerHTML = models.map(model => `
+                <div class="bg-gray-700 rounded-lg p-4 flex justify-between items-start">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 mb-2">
+                            <h3 class="text-lg font-bold text-white">${model.name}</h3>
+                            ${model.is_free ? '<span class="px-2 py-1 bg-green-600 text-xs rounded">FREE</span>' : ''}
+                            ${!model.is_active ? '<span class="px-2 py-1 bg-red-600 text-xs rounded">INACTIVE</span>' : ''}
+                        </div>
+                        <p class="text-sm text-gray-400 mb-1"><strong>Model ID:</strong> ${model.model_id}</p>
+                        <p class="text-sm text-gray-400 mb-1"><strong>Provider:</strong> ${model.provider}</p>
+                        ${model.description ? `<p class="text-sm text-gray-400 mt-2">${model.description}</p>` : ''}
+                        <p class="text-xs text-gray-500 mt-2">Added: ${new Date(model.created_at).toLocaleDateString()}</p>
+                    </div>
+                    <div class="flex gap-2 ml-4">
+                        <button onclick="toggleModel(${model.id}, ${!model.is_active})" 
+                                class="px-3 py-1 ${model.is_active ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'} text-white text-sm rounded transition-colors">
+                            ${model.is_active ? 'Disable' : 'Enable'}
+                        </button>
+                        <button onclick="deleteModel(${model.id})" 
+                                class="px-3 py-1 bg-red-600 hover:bg-red-700 text-white text-sm rounded transition-colors">
+                            Delete
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Add new model
+        document.getElementById('add-model-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const modelData = {
+                model_id: document.getElementById('model-id').value.trim(),
+                name: document.getElementById('model-name').value.trim(),
+                provider: document.getElementById('model-provider').value.trim(),
+                description: document.getElementById('model-description').value.trim(),
+                is_free: document.getElementById('model-free').checked
+            };
+
+            try {
+                const response = await authFetch('/api/models/custom', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(modelData)
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.detail || 'Failed to add model');
+                }
+
+                alert('Model added successfully!');
+                clearForm();
+                loadModels();
+            } catch (error) {
+                console.error('Error adding model:', error);
+                alert('Error: ' + error.message);
+            }
+        });
+
+        // Toggle model active status
+        async function toggleModel(modelId, isActive) {
+            try {
+                const response = await authFetch(`/api/models/custom/${modelId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ is_active: isActive })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to update model');
+                }
+
+                loadModels();
+            } catch (error) {
+                console.error('Error toggling model:', error);
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // Delete model
+        async function deleteModel(modelId) {
+            if (!confirm('Are you sure you want to delete this model?')) {
+                return;
+            }
+
+            try {
+                const response = await authFetch(`/api/models/custom/${modelId}`, {
+                    method: 'DELETE'
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to delete model');
+                }
+
+                loadModels();
+            } catch (error) {
+                console.error('Error deleting model:', error);
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // Clear form
+        function clearForm() {
+            document.getElementById('add-model-form').reset();
+        }
+
+        // Load models on page load
+        loadModels();
+    </script>
+</body>
+</html>

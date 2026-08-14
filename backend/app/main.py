@@ -100,6 +100,15 @@ async def serve_admin_page():
     return {"message": "Admin page not found."}
 
 
+@app.get("/models")
+async def serve_models_page():
+    """Serve the model management page."""
+    models_file = os.path.join(frontend_path, "models.html")
+    if os.path.exists(models_file):
+        return FileResponse(models_file)
+    return {"message": "Models page not found."}
+
+
 @app.get("/mha/characters")
 async def serve_characters_page():
     """Serve the characters management page."""
