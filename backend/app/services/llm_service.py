@@ -199,6 +199,13 @@ class LLMService:
                 "content": f"Relevant memories from the past:\n{memory_text}"
             })
 
+        # Add conversation summary for long sessions
+        if context.get("conversation_summary"):
+            messages.append({
+                "role": "system",
+                "content": f"Summary of earlier conversation:\n{context['conversation_summary']}"
+            })
+
         # Add recent conversation
         if context.get("recent_messages"):
             for msg in context["recent_messages"]:
@@ -263,6 +270,13 @@ class LLMService:
             messages.append({
                 "role": "system",
                 "content": f"Relevant memories from the past:\n{memory_text}"
+            })
+
+        # Add conversation summary for long sessions
+        if context.get("conversation_summary"):
+            messages.append({
+                "role": "system",
+                "content": f"Summary of earlier conversation:\n{context['conversation_summary']}"
             })
 
         # Add recent conversation

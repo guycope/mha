@@ -28,8 +28,8 @@ class Settings(BaseSettings):
     secret_key: Optional[str] = None
 
     # Memory
-    memory_top_k: int = 5  # Number of memories to retrieve per query
-    memory_relevance_threshold: float = 0.7
+    memory_top_k: int = 10  # Number of memories to retrieve per query (increased from 5)
+    memory_relevance_threshold: float = 0.6  # Lowered from 0.7 to get more relevant memories
 
     class Config:
         env_file = ".env"

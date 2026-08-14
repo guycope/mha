@@ -123,7 +123,7 @@ class MemoryService:
         self,
         db: AsyncSession,
         session_id: int,
-        limit: int = 10,
+        limit: int = 20,  # Increased default from 10 to 20
     ) -> List[Dict[str, str]]:
         """Get recent messages from PostgreSQL for conversation context."""
         result = await db.execute(
@@ -141,6 +141,36 @@ class MemoryService:
             }
             for msg in messages
         ]
+
+    async def get_conversation_summary(
+        self,
+        db: AsyncSession,
+        session_id: int,
+        max_messages: int = 50,
+    ) -> str:
+        """Generate a summary of the conversation for long sessions."""
+        # Get all messages up to max_messages
+        result = await db.execute(
+            select(Message)
+            .where(Message.session_id == session_id)
+            .order_by(Message.created_at.asc())
+            .limit(max_messages)
+        )
+        messages = result.scalars().all()
+        
+        if len(messages) < 10:
+            return ""  # Not enough messages to summarize
+        
+        # Create a simple summary by extracting key points
+        summary_parts = []
+        for i, msg in enumerate(messages):
+            if i % 5 == 0:  # Sample every 5th message for summary
+                role_desc = "Player" if msg.role == "player" else "Narrator"
+                # Truncate long messages
+                content = msg.content[:200] + "..." if len(msg.content) > 200 else msg.content
+                summary_parts.append(f"{role_desc}: {content}")
+        
+        return "\n".join(summary_parts)
 
     async def store_world_event(
         self,

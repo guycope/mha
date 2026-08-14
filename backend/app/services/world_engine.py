@@ -136,12 +136,12 @@ class WorldEngine:
         chatbot_id = session.chatbot_id if session else None
         in_universe_time = session.in_universe_time if session else None
 
-        # Get character memories for characters present in scene
+        # Get character memories for characters present in scene - increase limits
         characters_present = [c["name"] for c in context.get("characters", [])[:10]]
         character_memories = await memory_service.get_character_memories(
-            db, session_id, characters_present, limit_per_character=5
+            db, session_id, characters_present, limit_per_character=10  # Increased from 5 to 10
         )
-        global_facts = await memory_service.get_global_facts(db, session_id, limit=10)
+        global_facts = await memory_service.get_global_facts(db, session_id, limit=20)  # Increased from 10 to 20
 
         # Add time and memory info to context
         context["in_universe_time"] = in_universe_time
@@ -149,17 +149,24 @@ class WorldEngine:
         context["global_facts"] = global_facts
         context["characters_present"] = characters_present
 
-        # Get relevant memories
+        # Get relevant memories - increase limit for better context
         memories = await memory_service.search_memories(
             query=player_action,
             session_id=session_id,
-            limit=3,
+            limit=10,  # Increased from 3 to 10 for better context
         )
 
-        # Get recent messages
+        # Get recent messages - increase limit for better context
         recent_messages = await memory_service.get_recent_messages(
-            db, session_id, limit=10
+            db, session_id, limit=20  # Increased from 10 to 20 for better context
         )
+
+        # For long sessions, add a conversation summary
+        conversation_summary = ""
+        if len(recent_messages) >= 20:
+            conversation_summary = await memory_service.get_conversation_summary(
+                db, session_id, max_messages=50
+            )
 
         # Build system prompt (loads from DB per chatbot)
         system_prompt = await self._build_narrator_prompt(db, chatbot_id, context)
@@ -179,6 +186,7 @@ class WorldEngine:
             context={
                 "world_state": context["world_state"],
                 "recent_messages": recent_messages,
+                "conversation_summary": conversation_summary,  # Add summary for long sessions
             },
             memories=memories,
             model=model,
